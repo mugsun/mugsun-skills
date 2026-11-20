@@ -1,61 +1,78 @@
 # mugsun-skills
 
-中文 | [English](#english)
+[English](./README_EN.md) | [文档](https://docs.mugsun.com/)
 
-mugsun 平台的官方 AI 技能包，采用 Agent Skills 格式（每个技能一个目录，内含 `SKILL.md`）。技能内容以 [mugsun-boot](https://github.com/mugsun/mugsun-boot)、[mugsun-core](https://github.com/mugsun/mugsun-core)、[mugsun-pc](https://github.com/mugsun/mugsun-pc) 等仓库的真实约定为准；各仓根目录的 `AGENTS.md` 是更细的权威说明，二者冲突时以仓内 `AGENTS.md` 为准。
+[![CI](https://github.com/mugsun/mugsun-skills/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mugsun/mugsun-skills/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
 
-技能正文仅有中文。
+给 AI 编程助手用的 mugsun 技能包。装上以后，助手在 mugsun 的仓库里设计模块、改文档、审代码和提交时，会按 mugsun 的约定做。
 
-## 技能列表
-
-| 技能 | 用途 |
-| --- | --- |
-| [mugsun-design](mugsun-design/SKILL.md) | 设计新业务模块：分层、实体、租户、数据权限、Flyway 迁移、前端页面 |
-| [mugsun-doc](mugsun-doc/SKILL.md) | 同步更新文档站 docs.mugsun.com，中英文同步更新 |
-| [mugsun-audit](mugsun-audit/SKILL.md) | 代码审查：阻塞 / 建议 / 可选三级，带文件:行号和改法 |
-| [mugsun-commit](mugsun-commit/SKILL.md) | 提交与推送：Conventional Commits、CHANGELOG、迁移与分支规则 |
+技能采用 [Agent Skills](https://agentskills.io) 格式，每个技能是一个目录，里面有一份 `SKILL.md`。
 
 ## 安装
 
-把需要的技能目录复制到你的 AI 工具读取技能的位置，例如项目内的 `.claude/skills/` 或 `.cursor/skills/`：
+把技能目录复制到助手读取技能的位置。Claude Code 读的是项目里的 `.claude/skills/`：
 
 ```bash
 git clone https://github.com/mugsun/mugsun-skills.git
-cp -r mugsun-skills/mugsun-audit your-project/.claude/skills/
+mkdir -p your-project/.claude/skills
+cp -r mugsun-skills/mugsun-* your-project/.claude/skills/
 ```
 
-## 许可证
+Cursor 读的是 `.cursor/skills/`，把上面的目标目录换掉即可。只想要其中一个技能时，只复制那一个目录。
 
-[MIT](LICENSE)
+## 有哪些技能
 
----
+装好后不用记命令。直接对助手说要做的事，它会自己选用对应的技能。
 
-<a id="english"></a>
+| 技能 | 做什么 | 可以这样说 |
+| --- | --- | --- |
+| [mugsun-design](./mugsun-design/SKILL.md) | 为 mugsun-boot 设计新的业务模块，从建表迁移到接口和权限 | 「新建模块」「加一张业务表」 |
+| [mugsun-doc](./mugsun-doc/SKILL.md) | 修改文档站 docs.mugsun.com 的页面，中英文一起改 | 「更新文档」「补一页文档」 |
+| [mugsun-audit](./mugsun-audit/SKILL.md) | 审查代码改动，按阻塞、建议、可选三级给出结论 | 「审一下」「能不能合」 |
+| [mugsun-commit](./mugsun-commit/SKILL.md) | 写提交信息，更新 CHANGELOG，检查迁移和分支规则 | 「提交」「推上去」 |
 
-## English
+## 技能里写了什么
 
-Official AI skills for the mugsun platform, in the Agent Skills format (one directory per skill, each with a `SKILL.md`). The skills follow the actual conventions of repositories such as [mugsun-boot](https://github.com/mugsun/mugsun-boot), [mugsun-core](https://github.com/mugsun/mugsun-core) and [mugsun-pc](https://github.com/mugsun/mugsun-pc). Each repository's root `AGENTS.md` is the more detailed source of truth; if they disagree, the repository's `AGENTS.md` wins.
+四份 `SKILL.md` 的结构相同：
 
-The skill bodies are in Chinese only.
-
-### Skills
-
-| Skill | Purpose |
+| 小节 | 内容 |
 | --- | --- |
-| [mugsun-design](mugsun-design/SKILL.md) | Design a new business module: layers, entities, tenancy, data scope, Flyway migrations, front-end pages |
-| [mugsun-doc](mugsun-doc/SKILL.md) | Update docs.mugsun.com, keeping Chinese and English in sync |
-| [mugsun-audit](mugsun-audit/SKILL.md) | Code review graded blocker / suggestion / optional, each with file:line and a fix |
-| [mugsun-commit](mugsun-commit/SKILL.md) | Commit and push: Conventional Commits, CHANGELOG, migration and branch rules |
+| 触发词 | 用户说什么话时使用这个技能 |
+| 必问参数 | 动手前要向用户确认的事 |
+| 默认值 | 用户没说时按什么做 |
+| 不适用于 | 哪些事不归这个技能 |
+| 步骤 | 一步一步怎么做 |
+| 产出 | 做完要交付什么 |
 
-### Install
+例如 `mugsun-audit` 最后给出的审查结论是这个样子：
 
-Copy the skill directories you need into the folder your AI tool reads skills from, such as `.claude/skills/` or `.cursor/skills/` in your project:
-
-```bash
-git clone https://github.com/mugsun/mugsun-skills.git
-cp -r mugsun-skills/mugsun-audit your-project/.claude/skills/
+```text
+结论：改后合（审查 SHA：abc1234..def5678）
+阻塞
+- B1 src/xxx/Foo.java:42 跨租户查询没有包在 TenantContext.ignore 里。改法：……
+建议
+- S1 ……
+可选
+- O1 ……
+需要安全审查：是 / 否（原因）
 ```
 
-### License
+## 和 AGENTS.md 的关系
 
-[MIT](LICENSE)
+技能写的是各仓库通用的约定。每个仓库根目录的 `AGENTS.md` 写得更细，两者不一致时以 `AGENTS.md` 为准。
+
+## 目前的限制
+
+- 技能正文只有中文。
+- 技能里的约定只针对 mugsun 的仓库，不是通用的编码规范。
+
+## 参与贡献
+
+改技能时，请对照对应仓库现在的代码和 `AGENTS.md`，不要写代码里没有的约定。
+
+提交前请读[贡献指南](https://github.com/mugsun/.github/blob/main/CONTRIBUTING.md)。安全问题请按 [SECURITY.md](https://github.com/mugsun/.github/blob/main/SECURITY.md) 私下报告，不要开公开 Issue。
+
+## 许可
+
+MIT，见 [LICENSE](./LICENSE)。
