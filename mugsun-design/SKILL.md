@@ -37,7 +37,7 @@ description: 为 mugsun-boot 设计新的业务模块（实体、Mapper、Servic
 
 ## 步骤
 
-1. 建表迁移：在 `db/migration`、`db/migration-dm`、`db/migration-og` 三个目录各新增同号的 `Vn__<说明>.sql`，版本号接在现有最大号之后；脚本尽量写成幂等。唯一索引要考虑 `tenant_id` 和逻辑删除列。
+1. 建表迁移：在 `db/migration`、`db/migration-dm`、`db/migration-og` 三个目录各新增同号的 `Vn__<说明>.sql`，版本号接在现有最大号之后（Java 迁移也占号，现在从 V18 起）；脚本尽量写成幂等。唯一索引要考虑 `tenant_id` 和逻辑删除列。0.2 发布之前目录里不留增量脚本：写完用 `scripts/squash_flyway_baseline.py 0_2` 并进基线 `V1__baseline_0_2.sql`，再重建库，规则见 `db/migration/README.md`。
 2. 实体：`@Table("<表名>")`，`extends BaseEntity`，放在 `<模块>/entity`。
 3. Mapper：`<模块>/mapper`，继承 MyBatis-Flex 的 `BaseMapper<实体>`。
 4. Service：`<模块>/service`，业务逻辑和事务在这一层。insert / update 前调用实体的 `sanitizeForInsert()` / `sanitizeForUpdate()`，不信任请求体里的审计字段。
