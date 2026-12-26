@@ -9,12 +9,12 @@
 
   <h1>mugsun-skills</h1>
 
-  <p><strong>面向 AI 编程助手的 11 套 Mugsun 工程化 Agent Skills —— 规划、接口契约、路线图、模块设计、六方言迁移、红绿 TDD、根因排错、健康巡检、代码审查、双语文档与规范提交。</strong></p>
+  <p><strong>面向 AI 编程助手的 12 套 Mugsun 工程化 Agent Skills —— 规划、接口契约、路线图、模块设计、六方言迁移、uni-app x 蒸汽 UI、红绿 TDD、根因排错、健康巡检、代码审查、双语文档与规范提交。</strong></p>
 
   <p>
     <a href="https://github.com/mugsun/mugsun-skills/releases/latest"><img src="https://img.shields.io/github/v/release/mugsun/mugsun-skills?style=flat-square&color=1d84ff" alt="Release" /></a>
     <a href="https://github.com/mugsun/mugsun-skills/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/mugsun/mugsun-skills/ci.yml?branch=main&style=flat-square&label=CI" alt="CI" /></a>
-    <a href="https://agentskills.io"><img src="https://img.shields.io/badge/Agent%20Skills-11%20Skills-7C3AED?style=flat-square" alt="Agent Skills: 11 Skills" /></a>
+    <a href="https://agentskills.io"><img src="https://img.shields.io/badge/Agent%20Skills-12%20Skills-7C3AED?style=flat-square" alt="Agent Skills: 12 Skills" /></a>
     <a href="./LICENSE"><img src="https://img.shields.io/github/license/mugsun/mugsun-skills?style=flat-square&color=2ea44f" alt="License: MIT" /></a>
   </p>
 
@@ -22,7 +22,7 @@
     <strong>简体中文</strong> · <a href="./README_EN.md">English</a>
     &nbsp;&nbsp;|&nbsp;&nbsp;
     <a href="#30-秒快速上手">快速开始</a> ·
-    <a href="#11-套技能全景">技能目录</a> ·
+    <a href="#12-套技能全景">技能目录</a> ·
     <a href="https://docs.mugsun.com/">官方文档</a> ·
     <a href="./CHANGELOG.md">更新日志</a>
   </p>
@@ -34,7 +34,7 @@
 
 在真实的 Spring Boot 4、Vue 3 与六方言多数据库企业级代码库里，仅靠临时口头提示很容易让 AI 编程助手跳过设计直接写代码、堆叠盲猜补丁、写出空转绿灯测试，或在达梦/Oracle/SQL Server 上踩中保留字与空串陷阱。
 
-`mugsun-skills` 将 Mugsun 团队实战沉淀的研发纪律封装为 **11 套开放标准 [Agent Skills](https://agentskills.io)**，并直接对接仓库内的架构守卫测试、变异测试与 CI 门禁：
+`mugsun-skills` 将 Mugsun 团队实战沉淀的研发纪律封装为 **12 套开放标准 [Agent Skills](https://agentskills.io)**，并直接对接仓库内的架构守卫测试、变异测试与 CI 门禁：
 
 | 常见 AI 失手场景 | 仅靠临时提示 | 装上 `mugsun-skills` 之后 |
 | --- | --- | --- |
@@ -48,7 +48,7 @@
 ```mermaid
 flowchart LR
     PLAN["1. 规划与契约<br/>plan · spec · roadmap"]
-    DESIGN["2. 设计与多库迁移<br/>design · db"]
+    DESIGN["2. 设计与多库迁移<br/>design · db · ui"]
     BUILD["3. 实现与根因排错<br/>tdd · debug"]
     SHIP["4. 巡检、审查与交付<br/>patrol · audit · doc · commit"]
 
@@ -102,6 +102,7 @@ done
 | 「给业务表加一列密文字段，同步六方言 Flyway 迁移」 | `mugsun-db` | 核对已发布哈希，生成 6 方言同号 SQL，严守保留字与 `>= 255` 列宽 |
 | 「登录接口偶发 401，先查根因再用 TDD 根治」 | `mugsun-debug` → `mugsun-tdd` | 逐层取证证实根因（2 轮刹车），先跑出真实红灯测试再实现与加固 |
 | 「跑一轮健康巡检，帮我把 P0 项按双审闭环清掉」 | `mugsun-patrol` + `mugsun-roadmap` | 执行确定性探针更新 `PATROL_REPORT.md`，逐项修复并过独立只读双审 |
+| 「用 ms-ui 写一个支持暗黑模式和表单校验的移动端录入页」 | `mugsun-ui` | 查 `llms-index.json` 精准选型，严守蒸汽样式隔离 2.0 与 `ms-ui-doctor` 体检 |
 | 「审一下这批提交能不能合入 main」 | `mugsun-audit` | 只读核查分层、租户、多库与安全门禁，输出分级审查报告 |
 
 ### 3. 真实输出示例（`mugsun-audit`）
@@ -121,9 +122,9 @@ done
 需要安全审查：是 / 否（原因）
 ```
 
-## 11 套技能全景
+## 12 套技能全景
 
-按研发交付阶段划分，全部 11 套技能均可独立使用，也可顺着上下游交棒衔接：
+按研发交付阶段划分，全部 12 套技能均可独立使用，也可顺着上下游交棒衔接：
 
 | 阶段 | 技能 | 核心能力与硬门禁 | 常见触发词 |
 | --- | --- | --- | --- |
@@ -132,6 +133,7 @@ done
 | **规划与契约** | [mugsun-roadmap](./mugsun-roadmap/SKILL.md) | 将大目标拆为里程碑并维护单份进度表（`ROADMAP.md` / `PATROL_REPORT.md`），支持子 Agent 隔离与独立双审 | 「做路线图」「接着上次的进度」「按清单逐个清」 |
 | **设计与数据** | [mugsun-design](./mugsun-design/SKILL.md) | 设计 `mugsun-boot` 新业务模块：实体（`BaseEntity`）、Mapper、Service、Controller 权限与 `sys_menu` 种子、租户/`@DataScope` 与 PC 四态页 | 「新建模块」「加一张业务表」「设计 CRUD」 |
 | **设计与数据** | [mugsun-db](./mugsun-db/SKILL.md) | Flyway 六方言同号迁移（PostgreSQL/MySQL/达梦/openGauss/Oracle/SQL Server）、保留字禁表、Oracle 空串铁律、列宽 `>= 255` 与租户内唯一键 | 「写迁移」「加一列」「唯一键怎么定」「多库方言」 |
+| **设计与数据** | [mugsun-ui](./mugsun-ui/SKILL.md) | `uni-app x` 蒸汽模式五端开发（`ms-ui` 137 核心 + 9 个按需扩展包）：暗黑/品牌令牌、隐私前置门禁、零依赖图表与 `ms-ui-doctor` 体检 | 「用 ms-ui 写页面」「uni-app x 组件」「蒸汽模式暗黑」 |
 | **实现与排错** | [mugsun-tdd](./mugsun-tdd/SKILL.md) | 严格红-绿-重构纪律：先见真实失败红灯再实现，禁用裸 `ObjectMapper`，高危核心类补 PITest 100% / StrykerJS 90% 变异测试 | 「用 TDD」「先写测试再改」「别写空转绿灯测试」 |
 | **实现与排错** | [mugsun-debug](./mugsun-debug/SKILL.md) | 证据优先的根因排错：无 Mock 复现 → 多层边界观测 → 逆向溯源 → 单假设验证 → 连续 2 轮失败停手回退，证根因后转 TDD 焊守卫 | 「排查」「为什么报错」「修这个 bug」「白屏」 |
 | **巡检与交付** | [mugsun-patrol](./mugsun-patrol/SKILL.md) | 附带 [`run-patrol.sh`](./mugsun-patrol/scripts/run-patrol.sh) 确定性体检雷达（后端守卫 + 契约 + 前端静态/单测 + 在线冒烟/全菜单巡检），输出 `PATROL_REPORT.md` 并按 P0/P1/P2 有界修复 | 「巡检」「体检」「自己找问题」「自动清 P0」 |
@@ -170,9 +172,9 @@ done
 | [mugsun-pc](https://github.com/mugsun/mugsun-pc) | `v1.0.0` | Vue 3.5 + Vite 7 + Element Plus 管理后台，动态菜单权限与亮暗双主题 |
 | [mugsun-core](https://github.com/mugsun/mugsun-core) | `v1.0.0` | Maven Central 公共基座（BOM + 零 Spring 工具包 + 16 个 Spring Boot 4 Starter） |
 | [mugsun-track](https://github.com/mugsun/mugsun-track) | `v1.0.0` | 自托管浏览器埋点 SDK（`@mugsun/track-web`，行为、Web Vitals、错误与会话回放） |
-| [mugsun-uniappx-ui](https://github.com/mugsun/mugsun-uniappx-ui) | `v1.0.3` | 原生 uni-app x 蒸汽模式五端 UI 组件库（151 个组件 + 9 套场景模板） |
+| [mugsun-uniappx-ui](https://github.com/mugsun/mugsun-uniappx-ui) | `v1.0.4` | 原生 uni-app x 蒸汽模式五端 UI 组件库（151 个组件 + 9 套场景模板） |
 | [mugsun-docs](https://github.com/mugsun/mugsun-docs) | `v1.0.0` | 双语文档站 [docs.mugsun.com](https://docs.mugsun.com/) 与 `llms.txt` 源码 |
-| **[mugsun-skills](https://github.com/mugsun/mugsun-skills)** | **`v1.0.0`** | **11 套 Agent Skills 工程化协作技能包（规划、设计、多库迁移、TDD、巡检与审查）** |
+| **[mugsun-skills](https://github.com/mugsun/mugsun-skills)** | **`v1.0.0`** | **12 套 Agent Skills 工程化协作技能包（规划、设计、多库迁移、蒸汽 UI、TDD、巡检与审查）** |
 
 > ⭐ **100% MIT 开源，无加密包、无商业墙。** 如果这套工程化技能包让你的 AI 编程助手更稳、更少返工，欢迎点亮右上角的 **Star**，或在 [Issues](https://github.com/mugsun/mugsun-skills/issues) 分享改进建议。
 
