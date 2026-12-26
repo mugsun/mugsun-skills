@@ -9,7 +9,7 @@
 
   <h1>mugsun-skills</h1>
 
-  <p><strong>面向 AI 编程助手的 11 套 Mugsun 工程化 Agent Skills —— 规划、接口契约、模块设计、六方言迁移、红绿 TDD、根因排错、健康巡检、代码审查、双语文档与规范提交。</strong></p>
+  <p><strong>面向 AI 编程助手的 11 套 Mugsun 工程化 Agent Skills —— 规划、接口契约、路线图、模块设计、六方言迁移、红绿 TDD、根因排错、健康巡检、代码审查、双语文档与规范提交。</strong></p>
 
   <p>
     <a href="https://github.com/mugsun/mugsun-skills/releases/latest"><img src="https://img.shields.io/github/v/release/mugsun/mugsun-skills?style=flat-square&color=1d84ff" alt="Release" /></a>
@@ -47,15 +47,15 @@
 
 ```mermaid
 flowchart LR
-    n_e48a43["1. 规划与契约<br/>plan · spec · roadmap"]
-    n_542216["2. 设计与多库迁移<br/>design · db"]
-    n_d3808f["3. 实现与根因排错<br/>tdd · debug"]
-    n_a36580["4. 巡检、审查与交付<br/>patrol · audit · doc · commit"]
+    PLAN["1. 规划与契约<br/>plan · spec · roadmap"]
+    DESIGN["2. 设计与多库迁移<br/>design · db"]
+    BUILD["3. 实现与根因排错<br/>tdd · debug"]
+    SHIP["4. 巡检、审查与交付<br/>patrol · audit · doc · commit"]
 
-    n_e48a43 -->|"确认计划与契约"| n_542216
-    n_542216 -->|"建表与分层骨架"| n_d3808f
-    n_d3808f -->|"红绿测试与守卫"| n_a36580
-    n_a36580 -.->|"P0/P1 · 阻塞项回炉"| n_d3808f
+    PLAN -->|"确认计划与契约"| DESIGN
+    DESIGN -->|"建表与分层骨架"| BUILD
+    BUILD -->|"红绿测试与守卫"| SHIP
+    SHIP -.->|"P0/P1 · 阻塞项回炉"| BUILD
 ```
 
 ## 30 秒快速上手
@@ -72,6 +72,7 @@ mkdir -p your-project/.claude/skills
 cp -r mugsun-skills/mugsun-* your-project/.claude/skills/
 
 # 方式 B：软链接安装（后续在 mugsun-skills 中 git pull 即可自动更新）
+mkdir -p your-project/.claude/skills
 for d in "$(pwd)"/mugsun-skills/mugsun-*; do
   ln -sfn "$d" your-project/.claude/skills/"$(basename "$d")"
 done
@@ -106,7 +107,7 @@ done
 ### 3. 真实输出示例（`mugsun-audit`）
 
 ```text
-结论：改后合（审查 SHA：6de5f8a..c0c815c）
+结论：改后合（审查 SHA：abc1234..def5678）
 
 阻塞
 - B1 src/xxx/Foo.java:42 跨租户查询未包在 TenantContext.ignore 内。改法：……
@@ -143,13 +144,13 @@ done
 <details>
 <summary>展开查看 <code>SKILL.md</code> 统一的六段式结构（方便团队复刻到自有仓库）</summary>
 
-每份 `SKILL.md` 采用完全一致的六段结构，确保 AI 助手在任意上下文下都能稳定读取边界与交付格式：
+每份 `SKILL.md` 采用统一的六段结构，确保 AI 助手在任意上下文下都能稳定读取边界与交付格式：
 
 | 小节 | 作用 |
 | --- | --- |
 | **触发词** | 列出自然语言命中条件与相邻技能的区分口径 |
 | **必问参数** | 动手前必须补齐的硬前提，信息已明则直接开工 |
-| **默认值** | 团队默认工程纪律、硬门禁与对应 CI 守卫测试 |
+| **默认值**（`mugsun-db` 为**默认值与自动化守卫**） | 团队默认工程纪律、硬门禁与对应 CI 守卫测试 |
 | **不适用于** | 清晰划定越界边界与交棒目标技能，避免角色串岗 |
 | **步骤** | 可验证的顺序执行清单与失败刹车条件 |
 | **产出** | 明确的交付物清单与结构化验收格式 |
@@ -171,7 +172,7 @@ done
 | [mugsun-track](https://github.com/mugsun/mugsun-track) | `v1.0.0` | 自托管浏览器埋点 SDK（`@mugsun/track-web`，行为、Web Vitals、错误与会话回放） |
 | [mugsun-uniappx-ui](https://github.com/mugsun/mugsun-uniappx-ui) | `v1.0.1` | 原生 uni-app x 蒸汽模式五端 UI 组件库（151 个组件 + 9 套场景模板） |
 | [mugsun-docs](https://github.com/mugsun/mugsun-docs) | `v1.0.0` | 双语文档站 [docs.mugsun.com](https://docs.mugsun.com/) 与 `llms.txt` 源码 |
-| **[mugsun-skills](https://github.com/mugsun/mugsun-skills)** | `v1.0.0` | 11 套 Agent Skills 工程化协作技能包（规划、设计、多库迁移、TDD、巡检与审查） |
+| **[mugsun-skills](https://github.com/mugsun/mugsun-skills)** | **`v1.0.0`** | **11 套 Agent Skills 工程化协作技能包（规划、设计、多库迁移、TDD、巡检与审查）** |
 
 > ⭐ **100% MIT 开源，无加密包、无商业墙。** 如果这套工程化技能包让你的 AI 编程助手更稳、更少返工，欢迎点亮右上角的 **Star**，或在 [Issues](https://github.com/mugsun/mugsun-skills/issues) 分享改进建议。
 
@@ -180,5 +181,3 @@ done
 - 修改技能前请核对目标仓库的最新代码与 `AGENTS.md`，避免写入代码里尚未落地的约定；提交前请阅读[贡献指南](./CONTRIBUTING.md)，查看变更历史请见 [CHANGELOG.md](./CHANGELOG.md)。
 - 安全漏洞请按 [SECURITY.md](./SECURITY.md) 私下报告，切勿开启公开 Issue。
 - 本项目采用 [MIT](./LICENSE) 协议开源。
-
-<!-- doc-rev: r1-f94576bb -->

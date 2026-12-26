@@ -9,7 +9,7 @@
 
   <h1>mugsun-skills</h1>
 
-  <p><strong>11 battle-tested Agent Skills for AI coding assistants on the Mugsun platform — planning, API specs, module design, 6-dialect migrations, Red-Green TDD, root-cause debugging, automated patrol, security audit, bilingual docs, and conventional commits.</strong></p>
+  <p><strong>11 battle-tested Agent Skills for AI coding assistants on the Mugsun platform — planning, API specs, roadmaps, module design, 6-dialect migrations, Red-Green TDD, root-cause debugging, automated patrol, code review, bilingual docs, and conventional commits.</strong></p>
 
   <p>
     <a href="https://github.com/mugsun/mugsun-skills/releases/latest"><img src="https://img.shields.io/github/v/release/mugsun/mugsun-skills?style=flat-square&color=1d84ff" alt="Release" /></a>
@@ -47,15 +47,15 @@ On real enterprise Spring Boot 4, Vue 3, and multi-dialect SQL codebases, ad-hoc
 
 ```mermaid
 flowchart LR
-    n_e48a43["1. Plan & Contract<br/>plan · spec · roadmap"]
-    n_542216["2. Design & Migrations<br/>design · db"]
-    n_d3808f["3. Build & Debug<br/>tdd · debug"]
-    n_a36580["4. Patrol, Audit & Ship<br/>patrol · audit · doc · commit"]
+    PLAN["1. Plan & Contract<br/>plan · spec · roadmap"]
+    DESIGN["2. Design & Migrations<br/>design · db"]
+    BUILD["3. Build & Debug<br/>tdd · debug"]
+    SHIP["4. Patrol, Audit & Ship<br/>patrol · audit · doc · commit"]
 
-    n_e48a43 -->|"approved plan & spec"| n_542216
-    n_542216 -->|"schema & module skeleton"| n_d3808f
-    n_d3808f -->|"green tests & guards"| n_a36580
-    n_a36580 -.->|"P0/P1 or blockers"| n_d3808f
+    PLAN -->|"approved plan & spec"| DESIGN
+    DESIGN -->|"schema & module skeleton"| BUILD
+    BUILD -->|"green tests & guards"| SHIP
+    SHIP -.->|"P0/P1 or blockers"| BUILD
 ```
 
 ## 30-Second Quick Start
@@ -72,6 +72,7 @@ mkdir -p your-project/.claude/skills
 cp -r mugsun-skills/mugsun-* your-project/.claude/skills/
 
 # Option B: Symlink for effortless updates via `git pull`
+mkdir -p your-project/.claude/skills
 for d in "$(pwd)"/mugsun-skills/mugsun-*; do
   ln -sfn "$d" your-project/.claude/skills/"$(basename "$d")"
 done
@@ -108,7 +109,7 @@ Once installed, simply state your engineering goal and the assistant loads the r
 Translated below for illustration (the skill itself outputs in Simplified Chinese):
 
 ```text
-Verdict: merge after changes (reviewed SHA: 6de5f8a..c0c815c)
+Verdict: merge after changes (reviewed SHA: abc1234..def5678)
 
 Blockers
 - B1 src/xxx/Foo.java:42 Cross-tenant query is not wrapped in TenantContext.ignore. Fix: ...
@@ -145,13 +146,13 @@ Organized by lifecycle stage — every skill works standalone or hands off clean
 <details>
 <summary>Inspect the uniform 6-section <code>SKILL.md</code> anatomy (easy to adapt to your own repos)</summary>
 
-Every `SKILL.md` follows the same 6 sections so agents consistently recognize scope, guardrails, and output contracts:
+Every `SKILL.md` follows a uniform 6-section structure so agents consistently recognize scope, guardrails, and output contracts:
 
 | Section | Purpose |
 | --- | --- |
 | **触发词 (Triggers)** | Natural-language cues that activate the skill and disambiguate adjacent skills |
 | **必问参数 (Required Inputs)** | Prerequisites to confirm before starting (skipped if already clear in context) |
-| **默认值 (Defaults & Gates)** | Standing engineering conventions, hard invariants, and linked CI guard tests |
+| **默认值** / **默认值与自动化守卫** (Defaults & Gates; `mugsun-db` uses the latter) | Standing engineering conventions, hard invariants, and linked CI guard tests |
 | **不适用于 (Out of Scope)** | Explicit boundaries and handoff targets to prevent role drift |
 | **步骤 (Steps)** | Ordered, verifiable execution checklist with failure circuit breakers |
 | **产出 (Deliverables)** | Concrete artifacts and structured sign-off formats |
@@ -173,14 +174,12 @@ Every `SKILL.md` follows the same 6 sections so agents consistently recognize sc
 | [mugsun-track](https://github.com/mugsun/mugsun-track) | `v1.0.0` | Self-hosted browser analytics SDK (`@mugsun/track-web`: events, Web Vitals, errors & replay) |
 | [mugsun-uniappx-ui](https://github.com/mugsun/mugsun-uniappx-ui) | `v1.0.1` | Native uni-app x Vapor UI library for 5 platforms (151 components + 9 scene templates) |
 | [mugsun-docs](https://github.com/mugsun/mugsun-docs) | `v1.0.0` | Bilingual documentation site [docs.mugsun.com](https://docs.mugsun.com/en/) & `llms.txt` source |
-| **[mugsun-skills](https://github.com/mugsun/mugsun-skills)** | `v1.0.0` | 11 Agent Skills for AI coding workflows (planning, design, SQL migrations, TDD, patrol & review) |
+| **[mugsun-skills](https://github.com/mugsun/mugsun-skills)** | **`v1.0.0`** | **11 Agent Skills for AI coding workflows (planning, design, SQL migrations, TDD, patrol & review)** |
 
 > ⭐ **100% MIT open source — no paywalls, no encrypted bundles.** If these skills make your AI coding agents sharper and save your team rework, give the repository a **Star** or open an [Issue](https://github.com/mugsun/mugsun-skills/issues) with feedback and ideas.
 
 ## Contributing & License
 
-- Before editing a skill, verify every convention against the target repository's current code and `AGENTS.md` — never document unimplemented rules. Read [CONTRIBUTING.md](./CONTRIBUTING.md) before opening a PR, and see [CHANGELOG.md](./CHANGELOG.md) for release history.
+- Before editing a skill, verify every convention against the target repository's current code and `AGENTS.md` — never document unimplemented rules. Read [CONTRIBUTING.md](./CONTRIBUTING.md) ([English](https://github.com/mugsun/.github/blob/main/CONTRIBUTING_EN.md)) before opening a PR, and see [CHANGELOG.md](./CHANGELOG.md) for release history.
 - Report security vulnerabilities privately via [SECURITY.md](./SECURITY.md) — never open a public issue.
 - Released under the [MIT License](./LICENSE).
-
-<!-- doc-rev: r1-f94576bb -->
