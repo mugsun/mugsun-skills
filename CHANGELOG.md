@@ -4,6 +4,15 @@
 
 ## [Unreleased]
 
+### 变更
+
+- 同步 `mugsun-app` 工程门禁与生态入口至 `mugsun-skills`：
+  - `mugsun-commit` 与 `mugsun-audit` 新增 `mugsun-app` 的
+    `npm run check:all` 门禁，禁止提交或放行私有 `manifest.json` `appid`
+    与真实 `mp-weixin.appid`。
+  - 中英文 `README` 补充 `mugsun-app` 生态条目及仓内 7 套专属技能说明
+    （含 `mugsun-app-vapor-redlines`）。
+
 ### 新增
 
 - 新增第 12 套技能 `mugsun-ui`，规范 `uni-app x` 蒸汽模式五端接入、

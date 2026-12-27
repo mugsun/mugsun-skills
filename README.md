@@ -160,6 +160,7 @@ done
 </details>
 
 - **与仓库 `AGENTS.md` 的优先级**：本仓库沉淀跨仓库通用研发流程；每个 Mugsun 仓库根目录的 `AGENTS.md` 写有更细的本仓约定，**两者不一致时一律以目标仓库的 `AGENTS.md` 和源码为准**。
+- **移动端跨仓配套技能**：`mugsun-app` 随仓提供 7 套专属业务技能（`mugsun-app/.agents/skills/`，含蒸汽硬红线 `mugsun-app-vapor-redlines`、页面/CRUD 脚手架、上架合规与扩展包管理）及本地 MCP 工具；`mugsun-uniappx-ui` 随仓提供 `LLM.md` 与 `web-types.json` 供组件选型查阅。
 - **当前适用边界**：
   - 技能正文目前仅提供简体中文版本（主流 AI 编程助手在中文或英文对话下均可准确读取并执行）。
   - 技能内容紧贴 Mugsun 技术栈（Spring Boot 4、MyBatis-Flex、六方言 Flyway、Vue 3 + Element Plus、VitePress 2）；若用于其他团队项目，可参考六段式模板按需裁剪。
@@ -173,6 +174,7 @@ done
 | [mugsun-core](https://github.com/mugsun/mugsun-core) | `v1.0.0` | Maven Central 公共基座（BOM + 零 Spring 工具包 + 16 个 Spring Boot 4 Starter） |
 | [mugsun-track](https://github.com/mugsun/mugsun-track) | `v1.0.0` | 自托管浏览器埋点 SDK（`@mugsun/track-web`，行为、Web Vitals、错误与会话回放） |
 | [mugsun-uniappx-ui](https://github.com/mugsun/mugsun-uniappx-ui) | `v1.0.4` | 原生 uni-app x 蒸汽模式五端 UI 组件库（151 个组件 + 9 套场景模板） |
+| `mugsun-app` | `v1.0.0` | uni-app x 蒸汽模式五端移动应用基座（12 页骨架、20 个业务 Hooks、7 套仓内技能与本地 MCP） |
 | [mugsun-docs](https://github.com/mugsun/mugsun-docs) | `v1.0.0` | 双语文档站 [docs.mugsun.com](https://docs.mugsun.com/) 与 `llms.txt` 源码 |
 | **[mugsun-skills](https://github.com/mugsun/mugsun-skills)** | **`v1.0.0`** | **12 套 Agent Skills 工程化协作技能包（规划、设计、多库迁移、蒸汽 UI、TDD、巡检与审查）** |
 

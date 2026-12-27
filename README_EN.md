@@ -162,6 +162,7 @@ Every `SKILL.md` follows a uniform 6-section structure so agents consistently re
 </details>
 
 - **Precedence with `AGENTS.md`**: These skills encode cross-repository workflows. Each Mugsun repository's root `AGENTS.md` is more specific and **always wins when the two differ**.
+- **Mobile companion skills & AI indexes**: `mugsun-app` ships 7 repo-local skills under `mugsun-app/.agents/skills/` (including Vapor guardrails `mugsun-app-vapor-redlines`, page/CRUD scaffolds, store compliance, and addon management) plus a local MCP server; `mugsun-uniappx-ui` ships `LLM.md` and `web-types.json` for component lookup.
 - **Current scope**:
   - Skill bodies are authored in Simplified Chinese; modern AI coding assistants read and execute them reliably whether prompted in English or Chinese.
   - Conventions are tailored to the Mugsun stack (Spring Boot 4, MyBatis-Flex, 6-dialect Flyway, Vue 3 + Element Plus, VitePress 2). Feel free to fork the 6-section pattern for your own stack.
@@ -175,6 +176,7 @@ Every `SKILL.md` follows a uniform 6-section structure so agents consistently re
 | [mugsun-core](https://github.com/mugsun/mugsun-core) | `v1.0.0` | Maven Central foundation (BOM + zero-Spring core tool + 16 Spring Boot 4 starters) |
 | [mugsun-track](https://github.com/mugsun/mugsun-track) | `v1.0.0` | Self-hosted browser analytics SDK (`@mugsun/track-web`: events, Web Vitals, errors & replay) |
 | [mugsun-uniappx-ui](https://github.com/mugsun/mugsun-uniappx-ui) | `v1.0.4` | Native uni-app x Vapor UI library for 5 platforms (151 components + 9 scene templates) |
+| `mugsun-app` | `v1.0.0` | Cross-platform uni-app x Vapor mobile app starter (12-page shell, 20 hooks, 7 repo skills & local MCP) |
 | [mugsun-docs](https://github.com/mugsun/mugsun-docs) | `v1.0.0` | Bilingual documentation site [docs.mugsun.com](https://docs.mugsun.com/en/) & `llms.txt` source |
 | **[mugsun-skills](https://github.com/mugsun/mugsun-skills)** | **`v1.0.0`** | **12 Agent Skills for AI coding workflows (planning, design, SQL migrations, Vapor UI, TDD, patrol & review)** |
 
