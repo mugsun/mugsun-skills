@@ -11,6 +11,10 @@
     `--ms-color-danger/success/warning-text` 语义令牌及 `0.5px` 发丝线约定。
   - 更新 `ms-button`、`ms-modal`、`ms-divider`、`ms-overlay`、`ms-form`、
     `ms-card`、`ms-title` 与 `ms-permission-banner` 的 `v1.1.0` 默认值与新属性。
+- 升级 `mugsun-doc` 技能为官网与文档站双轨同步及提交驱动防漂移规范
+  - 移除「不适用于官网首页」盲区，新增官网写法与文档站写法对照表
+  - 增加 `check-upstream-sync.py` 扫描、截图重拍目视核验与基线更新步骤
+  - 修正 `check-changelog.py <base_sha>` 参数并补齐 `check-workflows` 门禁
 - 同步 `mugsun-app` 工程门禁与生态入口至 `mugsun-skills`：
   - `mugsun-commit` 与 `mugsun-audit` 新增 `mugsun-app` 的
     `npm run check:all` 门禁，禁止提交或放行私有 `manifest.json` `appid`
