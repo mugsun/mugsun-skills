@@ -6,6 +6,11 @@
 
 ### 变更
 
+- 同步 `mugsun-ui` 技能至 `mugsun-uniappx-ui` `v1.1.0`：
+  - 补充 `--ms-color-control-border`、`--ms-color-placeholder` 与
+    `--ms-color-danger/success/warning-text` 语义令牌及 `0.5px` 发丝线约定。
+  - 更新 `ms-button`、`ms-modal`、`ms-divider`、`ms-overlay`、`ms-form`、
+    `ms-card`、`ms-title` 与 `ms-permission-banner` 的 `v1.1.0` 默认值与新属性。
 - 同步 `mugsun-app` 工程门禁与生态入口至 `mugsun-skills`：
   - `mugsun-commit` 与 `mugsun-audit` 新增 `mugsun-app` 的
     `npm run check:all` 门禁，禁止提交或放行私有 `manifest.json` `appid`

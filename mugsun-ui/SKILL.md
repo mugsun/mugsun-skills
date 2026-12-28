@@ -67,6 +67,12 @@ ms-ui、Mugsun UI、mugsun-uniappx-ui、uni-app x 页面、蒸汽模式组件、
   - 统一消费 `var(--ms-*, #{$ms-*})`（禁止不带回退值的 CSS 变量，禁止变量嵌套引用变量）。
   - 禁止后代/兄弟/子代关系选择器与 `:nth-child`；`@media` 仅允许 `prefers-color-scheme`。
   - 遮罩与深色浮层上的前景文字统一用 `var(--ms-color-on-overlay, #{$ms-color-on-overlay})`（`#ffffff`），严禁误用会随黑曜石暗黑翻转的 `--ms-color-on-primary`。
+  - `v1.1.0` 令牌与发丝线：未选中控件边框使用 `--ms-color-control-border`，占位文案使用 `--ms-color-placeholder`，小字与图标语义前景色使用 `--ms-color-danger-text` / `--ms-color-success-text` / `--ms-color-warning-text`；分割线统一采用 `0.5px` 光学发丝线（`scaleY(0.5)` / `scaleX(0.5)`）。
+- **`v1.1.0` 默认外观与新增属性**：
+  - `ms-button` 默认 `shape="rectangle"`（`8px` 圆角，胶囊形态显式传 `shape="round"`），`md` 档位为 `40px / 14px / 500`。
+  - `ms-modal` 默认 `buttonLayout="flush"`（通栏 `0.5px` 发丝线操作栏，保留 `inset` 与 `vertical` 布局）。
+  - `ms-divider` 默认 `hairline=true`；`ms-overlay` 默认 `fullScreen=true`（Web 端覆盖 `44px` 顶栏，需保留顶栏时传 `:full-screen="false"`）。
+  - `ms-form` / `ms-form-item` 新增 `errorIcon`（默认 `false`）与 `errorAlign`（`'auto' | 'left' | 'right'`）及上下文继承；`ms-card` 新增 `headerBorder`（默认 `false`）；`ms-title` 新增 `tone="tertiary"`；`ms-permission-banner`（`ms-kits`）新增 `tone`（`'default' | 'primary' | 'warning' | 'danger'`）。
 - **模板与节点约束**：
   - 所有可见文字放在 `<text>` 内；`flatten` 仅可用于纯静态展示节点，严禁与 `v-if` / `v-show` / `@click` / 动画或动态 `:class` 共用。
   - 页面骨架优先使用 `<ms-page auto-theme>`；页级 `<ms-popup>` / `<ms-modal>` / `<ms-drawer>` / `<ms-feedback-host>` 放在 `#overlay` 插槽内，避免被 `<scroll-view>` 裁切或随多态切换销毁。
