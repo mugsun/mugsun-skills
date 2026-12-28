@@ -1,9 +1,9 @@
 <div align="center">
-  <a href="https://docs.mugsun.com/en/">
+  <a href="https://mugsun.com/en/">
     <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="https://docs.mugsun.com/logo-dark.svg" />
-      <source media="(prefers-color-scheme: light)" srcset="https://docs.mugsun.com/logo.svg" />
-      <img src="https://docs.mugsun.com/logo.svg" alt="Mugsun" width="220" />
+      <source media="(prefers-color-scheme: dark)" srcset="https://mugsun.com/logo-dark.svg" />
+      <source media="(prefers-color-scheme: light)" srcset="https://mugsun.com/logo.svg" />
+      <img src="https://mugsun.com/logo.svg" alt="Mugsun" width="220" />
     </picture>
   </a>
 
@@ -23,7 +23,8 @@
     &nbsp;&nbsp;|&nbsp;&nbsp;
     <a href="#30-second-quick-start">Quick Start</a> ·
     <a href="#12-skill-catalog">Skill Catalog</a> ·
-    <a href="https://docs.mugsun.com/en/">Docs</a> ·
+    <a href="https://mugsun.com/en/">Docs</a> ·
+    <a href="https://gitee.com/mugsun/mugsun-skills">Gitee Mirror</a> ·
     <a href="./CHANGELOG.md">Changelog</a>
   </p>
 </div>
@@ -139,7 +140,7 @@ Organized by lifecycle stage — every skill works standalone or hands off clean
 | **Build & Debug** | [mugsun-tdd](./mugsun-tdd/SKILL.md) | Strict Red-Green-Refactor discipline: verified failing test before implementation, production-parity Jackson, and PITest 100% / StrykerJS 90% mutation gates on critical classes | "use TDD", "write the test first", "add unit tests" |
 | **Build & Debug** | [mugsun-debug](./mugsun-debug/SKILL.md) | Evidence-first root-cause debugging: mock-free reproduction, multi-layer boundary checks, backward tracing, single-hypothesis testing, and a 2-round retry circuit breaker | "debug this", "why is it failing", "find root cause" |
 | **Patrol & Ship** | [mugsun-patrol](./mugsun-patrol/SKILL.md) | Ships [`run-patrol.sh`](./mugsun-patrol/scripts/run-patrol.sh) deterministic health radar (backend guards, contracts, frontend static/unit checks, live smoke & menu patrol into `PATROL_REPORT.md`) with bounded P0/P1/P2 repair | "run patrol", "find issues", "clear P0s" |
-| **Patrol & Ship** | [mugsun-doc](./mugsun-doc/SKILL.md) | Updates Chinese and English pages on `docs.mugsun.com` in the same commit, verifying config keys/defaults against code plus build and line-width gates | "update docs", "sync English docs" |
+| **Patrol & Ship** | [mugsun-doc](./mugsun-doc/SKILL.md) | Updates Chinese and English pages on `mugsun.com` in the same commit, verifying config keys/defaults against code plus build and line-width gates | "update docs", "sync English docs" |
 | **Patrol & Ship** | [mugsun-audit](./mugsun-audit/SKILL.md) | Read-only 3-tier code review (Blocker / Suggestion / Optional with `file:line` & fix) covering dependency ROI, `@Autowired` multi-constructor safety, tenant isolation, 6-dialect SQL, and clean-comment gates | "code review", "can we merge this" |
 | **Patrol & Ship** | [mugsun-commit](./mugsun-commit/SKILL.md) | Writes Conventional Commits, updates `CHANGELOG.md` (`<= 80` chars/line), checks immutable migrations, and enforces full-refspec CI-green pushes | "commit", "write commit message", "update CHANGELOG" |
 
@@ -177,7 +178,7 @@ Every `SKILL.md` follows a uniform 6-section structure so agents consistently re
 | [mugsun-track](https://github.com/mugsun/mugsun-track) | `v1.0.0` | Self-hosted browser analytics SDK (`@mugsun/track-web`: events, Web Vitals, errors & replay) |
 | [mugsun-uniappx-ui](https://github.com/mugsun/mugsun-uniappx-ui) | `v1.1.0` | Native uni-app x Vapor UI library for 5 platforms (151 components + 9 scene templates) |
 | `mugsun-app` | `v1.0.0` | Cross-platform uni-app x Vapor mobile app starter (12-page shell, 20 hooks, 7 repo skills & local MCP) |
-| [mugsun-docs](https://github.com/mugsun/mugsun-docs) | `v1.0.0` | Bilingual documentation site [docs.mugsun.com](https://docs.mugsun.com/en/) & `llms.txt` source |
+| [mugsun-docs](https://github.com/mugsun/mugsun-docs) | `v1.0.0` | Bilingual documentation site [mugsun.com](https://mugsun.com/en/) & `llms.txt` source |
 | **[mugsun-skills](https://github.com/mugsun/mugsun-skills)** | **`v1.0.0`** | **12 Agent Skills for AI coding workflows (planning, design, SQL migrations, Vapor UI, TDD, patrol & review)** |
 
 > ⭐ **100% MIT open source — no paywalls, no encrypted bundles.** If these skills make your AI coding agents sharper and save your team rework, give the repository a **Star** or open an [Issue](https://github.com/mugsun/mugsun-skills/issues) with feedback and ideas.

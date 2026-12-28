@@ -1,9 +1,9 @@
 <div align="center">
-  <a href="https://docs.mugsun.com/">
+  <a href="https://mugsun.com/">
     <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="https://docs.mugsun.com/logo-dark.svg" />
-      <source media="(prefers-color-scheme: light)" srcset="https://docs.mugsun.com/logo.svg" />
-      <img src="https://docs.mugsun.com/logo.svg" alt="Mugsun" width="220" />
+      <source media="(prefers-color-scheme: dark)" srcset="https://mugsun.com/logo-dark.svg" />
+      <source media="(prefers-color-scheme: light)" srcset="https://mugsun.com/logo.svg" />
+      <img src="https://mugsun.com/logo.svg" alt="Mugsun" width="220" />
     </picture>
   </a>
 
@@ -23,7 +23,8 @@
     &nbsp;&nbsp;|&nbsp;&nbsp;
     <a href="#30-秒快速上手">快速开始</a> ·
     <a href="#12-套技能全景">技能目录</a> ·
-    <a href="https://docs.mugsun.com/">官方文档</a> ·
+    <a href="https://mugsun.com/">官方文档</a> ·
+    <a href="https://gitee.com/mugsun/mugsun-skills">Gitee 镜像</a> ·
     <a href="./CHANGELOG.md">更新日志</a>
   </p>
 </div>
@@ -137,7 +138,7 @@ done
 | **实现与排错** | [mugsun-tdd](./mugsun-tdd/SKILL.md) | 严格红-绿-重构纪律：先见真实失败红灯再实现，禁用裸 `ObjectMapper`，高危核心类补 PITest 100% / StrykerJS 90% 变异测试 | 「用 TDD」「先写测试再改」「别写空转绿灯测试」 |
 | **实现与排错** | [mugsun-debug](./mugsun-debug/SKILL.md) | 证据优先的根因排错：无 Mock 复现 → 多层边界观测 → 逆向溯源 → 单假设验证 → 连续 2 轮失败停手回退，证根因后转 TDD 焊守卫 | 「排查」「为什么报错」「修这个 bug」「白屏」 |
 | **巡检与交付** | [mugsun-patrol](./mugsun-patrol/SKILL.md) | 附带 [`run-patrol.sh`](./mugsun-patrol/scripts/run-patrol.sh) 确定性体检雷达（后端守卫 + 契约 + 前端静态/单测 + 在线冒烟/全菜单巡检），输出 `PATROL_REPORT.md` 并按 P0/P1/P2 有界修复 | 「巡检」「体检」「自己找问题」「自动清 P0」 |
-| **巡检与交付** | [mugsun-doc](./mugsun-doc/SKILL.md) | 同步更新文档站 `docs.mugsun.com` 的中英文页面，回源核对配置名与默认值，校验段宽与构建链接 | 「更新文档」「补一页文档」「同步英文文档」 |
+| **巡检与交付** | [mugsun-doc](./mugsun-doc/SKILL.md) | 同步更新文档站 `mugsun.com` 的中英文页面，回源核对配置名与默认值，校验段宽与构建链接 | 「更新文档」「补一页文档」「同步英文文档」 |
 | **巡检与交付** | [mugsun-audit](./mugsun-audit/SKILL.md) | 只读三级代码审查（阻塞 / 建议 / 可选，带 `文件:行号` 与改法），覆盖依赖分水岭、多构造器 `@Autowired`、跨租户、六方言与注释洁净门禁 | 「审一下」「code review」「能不能合」 |
 | **巡检与交付** | [mugsun-commit](./mugsun-commit/SKILL.md) | 编写 Conventional Commits（中文主题 ≤ 50 字无 emoji）、同步更新 `CHANGELOG.md`（≤ 80 字）、校验已发布迁移与全 refspec 安全推送 | 「提交」「写提交信息」「更新 CHANGELOG」 |
 
@@ -175,7 +176,7 @@ done
 | [mugsun-track](https://github.com/mugsun/mugsun-track) | `v1.0.0` | 自托管浏览器埋点 SDK（`@mugsun/track-web`，行为、Web Vitals、错误与会话回放） |
 | [mugsun-uniappx-ui](https://github.com/mugsun/mugsun-uniappx-ui) | `v1.1.0` | 原生 uni-app x 蒸汽模式五端 UI 组件库（151 个组件 + 9 套场景模板） |
 | `mugsun-app` | `v1.0.0` | uni-app x 蒸汽模式五端移动应用基座（12 页骨架、20 个业务 Hooks、7 套仓内技能与本地 MCP） |
-| [mugsun-docs](https://github.com/mugsun/mugsun-docs) | `v1.0.0` | 双语文档站 [docs.mugsun.com](https://docs.mugsun.com/) 与 `llms.txt` 源码 |
+| [mugsun-docs](https://github.com/mugsun/mugsun-docs) | `v1.0.0` | 双语文档站 [mugsun.com](https://mugsun.com/) 与 `llms.txt` 源码 |
 | **[mugsun-skills](https://github.com/mugsun/mugsun-skills)** | **`v1.0.0`** | **12 套 Agent Skills 工程化协作技能包（规划、设计、多库迁移、蒸汽 UI、TDD、巡检与审查）** |
 
 > ⭐ **100% MIT 开源，无加密包、无商业墙。** 如果这套工程化技能包让你的 AI 编程助手更稳、更少返工，欢迎点亮右上角的 **Star**，或在 [Issues](https://github.com/mugsun/mugsun-skills/issues) 分享改进建议。
