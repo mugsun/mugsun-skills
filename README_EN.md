@@ -9,12 +9,12 @@
 
   <h1>mugsun-skills</h1>
 
-  <p><strong>11 battle-tested Agent Skills for AI coding assistants on the Mugsun platform — planning, API specs, roadmaps, module design, 6-dialect migrations, Red-Green TDD, root-cause debugging, automated patrol, code review, bilingual docs, and conventional commits.</strong></p>
+  <p><strong>12 battle-tested Agent Skills for AI coding assistants on the Mugsun platform — planning, API specs, roadmaps, module design, 6-dialect migrations, uni-app x Vapor UI, Red-Green TDD, root-cause debugging, automated patrol, code review, bilingual docs, and conventional commits.</strong></p>
 
   <p>
     <a href="https://github.com/mugsun/mugsun-skills/releases/latest"><img src="https://img.shields.io/github/v/release/mugsun/mugsun-skills?style=flat-square&color=1d84ff" alt="Release" /></a>
     <a href="https://github.com/mugsun/mugsun-skills/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/mugsun/mugsun-skills/ci.yml?branch=main&style=flat-square&label=CI" alt="CI" /></a>
-    <a href="https://agentskills.io"><img src="https://img.shields.io/badge/Agent%20Skills-11%20Skills-7C3AED?style=flat-square" alt="Agent Skills: 11 Skills" /></a>
+    <a href="https://agentskills.io"><img src="https://img.shields.io/badge/Agent%20Skills-12%20Skills-7C3AED?style=flat-square" alt="Agent Skills: 12 Skills" /></a>
     <a href="./LICENSE"><img src="https://img.shields.io/github/license/mugsun/mugsun-skills?style=flat-square&color=2ea44f" alt="License: MIT" /></a>
   </p>
 
@@ -22,7 +22,7 @@
     <a href="./README.md">简体中文</a> · <strong>English</strong>
     &nbsp;&nbsp;|&nbsp;&nbsp;
     <a href="#30-second-quick-start">Quick Start</a> ·
-    <a href="#11-skill-catalog">Skill Catalog</a> ·
+    <a href="#12-skill-catalog">Skill Catalog</a> ·
     <a href="https://docs.mugsun.com/en/">Docs</a> ·
     <a href="./CHANGELOG.md">Changelog</a>
   </p>
@@ -34,7 +34,7 @@
 
 On real enterprise Spring Boot 4, Vue 3, and multi-dialect SQL codebases, ad-hoc prompts routinely cause AI coding agents to skip design, stack speculative bug patches, write fake-green mocks, or break PostgreSQL/MySQL/Dameng/openGauss/Oracle/SQL Server compatibility.
 
-`mugsun-skills` packages Mugsun's production engineering discipline into **11 composable [Agent Skills](https://agentskills.io)** wired directly into repository guard tests, mutation gates, and CI checks:
+`mugsun-skills` packages Mugsun's production engineering discipline into **12 composable [Agent Skills](https://agentskills.io)** wired directly into repository guard tests, mutation gates, and CI checks:
 
 | Common AI Agent Failure | Ad-hoc Prompting | With `mugsun-skills` |
 | --- | --- | --- |
@@ -48,7 +48,7 @@ On real enterprise Spring Boot 4, Vue 3, and multi-dialect SQL codebases, ad-hoc
 ```mermaid
 flowchart LR
     PLAN["1. Plan & Contract<br/>plan · spec · roadmap"]
-    DESIGN["2. Design & Migrations<br/>design · db"]
+    DESIGN["2. Design & Migrations<br/>design · db · ui"]
     BUILD["3. Build & Debug<br/>tdd · debug"]
     SHIP["4. Patrol, Audit & Ship<br/>patrol · audit · doc · commit"]
 
@@ -102,6 +102,7 @@ Once installed, simply state your engineering goal and the assistant loads the r
 | "Add an encrypted column across all 6 Flyway dialects" | `mugsun-db` | Verifies released hashes and generates synced 6-dialect SQL respecting reserved words & `>= 255` widths |
 | "Debug intermittent 401s on login, then fix with TDD" | `mugsun-debug` → `mugsun-tdd` | Reproduces with live evidence (2-round breaker), writes a real failing test first, then implements & hardens |
 | "Run health patrol and clear P0 items with dual review" | `mugsun-patrol` + `mugsun-roadmap` | Executes deterministic probes into `PATROL_REPORT.md` and fixes P0s with independent read-only review |
+| "Build a dark-mode mobile form page with ms-ui validation" | `mugsun-ui` | Looks up exact APIs in `llms-index.json`, enforces Vapor style isolation 2.0, and runs `ms-ui-doctor` |
 | "Code review these commits — can we merge to main?" | `mugsun-audit` | Read-only check against layering, tenant isolation, multi-dialect SQL, and security gates |
 
 ### 3. Sample Structured Output (`mugsun-audit`)
@@ -123,7 +124,7 @@ Optional
 Needs security review: yes / no (reason)
 ```
 
-## 11-Skill Catalog
+## 12-Skill Catalog
 
 Organized by lifecycle stage — every skill works standalone or hands off cleanly to the next stage:
 
@@ -134,6 +135,7 @@ Organized by lifecycle stage — every skill works standalone or hands off clean
 | **Plan & Contract** | [mugsun-roadmap](./mugsun-roadmap/SKILL.md) | Splits large goals into milestones in a single progress file (`ROADMAP.md` / `PATROL_REPORT.md`) with subagent isolation and dual review | "make a roadmap", "pick up where we left off" |
 | **Design & Data** | [mugsun-design](./mugsun-design/SKILL.md) | Designs new `mugsun-boot` modules end-to-end: `BaseEntity`, Mapper, Service, `@SaCheckPermission` Controller + `sys_menu` seeds, tenant/`@DataScope`, and 4-state PC UI | "new module", "add a business table", "design CRUD" |
 | **Design & Data** | [mugsun-db](./mugsun-db/SKILL.md) | Same-number 6-dialect Flyway migrations (PostgreSQL, MySQL, Dameng, openGauss, Oracle, SQL Server), reserved-word bans, Oracle empty-string safety, `>= 255` cipher widths, and tenant unique keys | "write a migration", "add a column", "multi-dialect SQL" |
+| **Design & Data** | [mugsun-ui](./mugsun-ui/SKILL.md) | `uni-app x` Vapor 5-platform UI development (`ms-ui` 137 core + 9 optional packs): theme/dark tokens, privacy consent gate, zero-dep charts, and `ms-ui-doctor` verification | "build a page with ms-ui", "uni-app x Vapor dark mode" |
 | **Build & Debug** | [mugsun-tdd](./mugsun-tdd/SKILL.md) | Strict Red-Green-Refactor discipline: verified failing test before implementation, production-parity Jackson, and PITest 100% / StrykerJS 90% mutation gates on critical classes | "use TDD", "write the test first", "add unit tests" |
 | **Build & Debug** | [mugsun-debug](./mugsun-debug/SKILL.md) | Evidence-first root-cause debugging: mock-free reproduction, multi-layer boundary checks, backward tracing, single-hypothesis testing, and a 2-round retry circuit breaker | "debug this", "why is it failing", "find root cause" |
 | **Patrol & Ship** | [mugsun-patrol](./mugsun-patrol/SKILL.md) | Ships [`run-patrol.sh`](./mugsun-patrol/scripts/run-patrol.sh) deterministic health radar (backend guards, contracts, frontend static/unit checks, live smoke & menu patrol into `PATROL_REPORT.md`) with bounded P0/P1/P2 repair | "run patrol", "find issues", "clear P0s" |
@@ -160,6 +162,7 @@ Every `SKILL.md` follows a uniform 6-section structure so agents consistently re
 </details>
 
 - **Precedence with `AGENTS.md`**: These skills encode cross-repository workflows. Each Mugsun repository's root `AGENTS.md` is more specific and **always wins when the two differ**.
+- **Mobile companion skills & AI indexes**: `mugsun-app` ships 7 repo-local skills under `mugsun-app/.agents/skills/` (including Vapor guardrails `mugsun-app-vapor-redlines`, page/CRUD scaffolds, store compliance, and addon management) plus a local MCP server; `mugsun-uniappx-ui` ships `LLM.md` and `web-types.json` for component lookup.
 - **Current scope**:
   - Skill bodies are authored in Simplified Chinese; modern AI coding assistants read and execute them reliably whether prompted in English or Chinese.
   - Conventions are tailored to the Mugsun stack (Spring Boot 4, MyBatis-Flex, 6-dialect Flyway, Vue 3 + Element Plus, VitePress 2). Feel free to fork the 6-section pattern for your own stack.
@@ -172,9 +175,10 @@ Every `SKILL.md` follows a uniform 6-section structure so agents consistently re
 | [mugsun-pc](https://github.com/mugsun/mugsun-pc) | `v1.0.0` | Vue 3.5 + Vite 7 + Element Plus admin console with dynamic permissions and light/dark themes |
 | [mugsun-core](https://github.com/mugsun/mugsun-core) | `v1.0.0` | Maven Central foundation (BOM + zero-Spring core tool + 16 Spring Boot 4 starters) |
 | [mugsun-track](https://github.com/mugsun/mugsun-track) | `v1.0.0` | Self-hosted browser analytics SDK (`@mugsun/track-web`: events, Web Vitals, errors & replay) |
-| [mugsun-uniappx-ui](https://github.com/mugsun/mugsun-uniappx-ui) | `v1.0.3` | Native uni-app x Vapor UI library for 5 platforms (151 components + 9 scene templates) |
+| [mugsun-uniappx-ui](https://github.com/mugsun/mugsun-uniappx-ui) | `v1.0.4` | Native uni-app x Vapor UI library for 5 platforms (151 components + 9 scene templates) |
+| `mugsun-app` | `v1.0.0` | Cross-platform uni-app x Vapor mobile app starter (12-page shell, 20 hooks, 7 repo skills & local MCP) |
 | [mugsun-docs](https://github.com/mugsun/mugsun-docs) | `v1.0.0` | Bilingual documentation site [docs.mugsun.com](https://docs.mugsun.com/en/) & `llms.txt` source |
-| **[mugsun-skills](https://github.com/mugsun/mugsun-skills)** | **`v1.0.0`** | **11 Agent Skills for AI coding workflows (planning, design, SQL migrations, TDD, patrol & review)** |
+| **[mugsun-skills](https://github.com/mugsun/mugsun-skills)** | **`v1.0.0`** | **12 Agent Skills for AI coding workflows (planning, design, SQL migrations, Vapor UI, TDD, patrol & review)** |
 
 > ⭐ **100% MIT open source — no paywalls, no encrypted bundles.** If these skills make your AI coding agents sharper and save your team rework, give the repository a **Star** or open an [Issue](https://github.com/mugsun/mugsun-skills/issues) with feedback and ideas.
 

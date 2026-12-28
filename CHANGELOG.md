@@ -10,6 +10,18 @@
   - 移除「不适用于官网首页」盲区，新增官网写法与文档站写法对照表
   - 增加 `check-upstream-sync.py` 扫描、截图重拍目视核验与基线更新步骤
   - 修正 `check-changelog.py <base_sha>` 参数并补齐 `check-workflows` 门禁
+- 同步 `mugsun-app` 工程门禁与生态入口至 `mugsun-skills`：
+  - `mugsun-commit` 与 `mugsun-audit` 新增 `mugsun-app` 的
+    `npm run check:all` 门禁，禁止提交或放行私有 `manifest.json` `appid`
+    与真实 `mp-weixin.appid`。
+  - 中英文 `README` 补充 `mugsun-app` 生态条目及仓内 7 套专属技能说明
+    （含 `mugsun-app-vapor-redlines`）。
+
+### 新增
+
+- 新增第 12 套技能 `mugsun-ui`，规范 `uni-app x` 蒸汽模式五端接入、
+  10 个 `ms-*` 包选型、暗黑与隐私门禁及 `ms-ui-doctor` 体检流程。
+- 同步中英文 `README` 技能全景至 12 套并更新 `mugsun-uniappx-ui` 至 `v1.0.4`。
 
 ## [1.0.0] - 2026-12-26
 
