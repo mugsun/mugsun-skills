@@ -4,6 +4,13 @@
 
 ## [Unreleased]
 
+### 变更
+
+- 升级 `mugsun-doc` 技能为官网与文档站双轨同步及提交驱动防漂移规范
+  - 移除「不适用于官网首页」盲区，新增官网写法与文档站写法对照表
+  - 增加 `check-upstream-sync.py` 扫描、截图重拍目视核验与基线更新步骤
+  - 修正 `check-changelog.py <base_sha>` 参数并补齐 `check-workflows` 门禁
+
 ## [1.0.0] - 2026-12-26
 
 ### 新增
