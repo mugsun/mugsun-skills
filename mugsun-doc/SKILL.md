@@ -1,6 +1,6 @@
 ---
 name: mugsun-doc
-description: 修改或新增 mugsun 官网首页（index.md / demo.md）与文档站 docs.mugsun.com 的页面，中英文同步更新。任何代码改动进 main 后都要同步官网与文档站；当用户说「更新文档」「补一页文档」「文档站」「官网首页」「同步英文文档」时也使用。
+description: 修改或新增 mugsun 官网首页（index.md / demo.md）与文档站 mugsun.com 的页面，中英文同步更新。任何代码改动进 main 后都要同步官网与文档站；当用户说「更新文档」「补一页文档」「文档站」「官网首页」「同步英文文档」时也使用。
 ---
 
 # mugsun-doc：官网与文档站同步

@@ -61,22 +61,36 @@ flowchart LR
 
 ## 30-Second Quick Start
 
-Each skill lives in its own folder containing a `SKILL.md` with YAML frontmatter — compatible with **Antigravity**, **Claude Code**, **Codex**, **Cursor**, and any assistant supporting the [Agent Skills](https://agentskills.io) format.
+Each skill lives in its own folder containing a `SKILL.md` with YAML frontmatter — compatible with **Antigravity**, **Claude Code**, **Codex**, **Cursor**, **Trae**, **Qoder**, **Windsurf**, **Cline / Roo Code**, **HBuilderX Uni-Agent**, and any assistant supporting the [Agent Skills](https://agentskills.io) format.
 
 ### 1. Clone and Install into Your Skill Folder
 
 ```bash
+# GitHub
 git clone https://github.com/mugsun/mugsun-skills.git
 
-# Option A: Copy into your project skill folder (Claude Code example)
+# Gitee mirror (recommended in China mainland)
+git clone https://gitee.com/mugsun/mugsun-skills.git
+
+# Option A (macOS / Linux): Copy into your project skill folder (Claude Code example)
 mkdir -p your-project/.claude/skills
 cp -r mugsun-skills/mugsun-* your-project/.claude/skills/
 
-# Option B: Symlink for effortless updates via `git pull`
+# Option B (macOS / Linux): Symlink for effortless updates via `git pull`
 mkdir -p your-project/.claude/skills
 for d in "$(pwd)"/mugsun-skills/mugsun-*; do
   ln -sfn "$d" your-project/.claude/skills/"$(basename "$d")"
 done
+```
+
+Windows PowerShell install (replace `.claude\skills` with your target tool path below):
+
+```powershell
+git clone https://gitee.com/mugsun/mugsun-skills.git
+New-Item -ItemType Directory -Force -Path "your-project\.claude\skills" | Out-Null
+Get-ChildItem -Directory "mugsun-skills\mugsun-*" | ForEach-Object {
+  Copy-Item -Recurse -Force $_.FullName -Destination "your-project\.claude\skills\"
+}
 ```
 
 <details>
@@ -88,8 +102,13 @@ done
 | **Claude Code** | `your-project/.claude/skills/` | `~/.claude/skills/` |
 | **Codex** | `your-project/.agents/skills/` | `~/.agents/skills/` |
 | **Cursor** | `your-project/.cursor/skills/` | `~/.cursor/skills/` |
+| **Trae** | `your-project/.trae/skills/` | `~/.trae/skills/` |
+| **Qoder** | `your-project/.qoder/skills/` | `~/.qoder/skills/` |
+| **Windsurf** | `your-project/.windsurf/skills/` | `~/.windsurf/skills/` |
+| **Cline / Roo Code** | `your-project/.cline/skills/` (or `.roo/skills/`) | `~/.cline/skills/` (or `~/.roo/skills/`) |
+| **HBuilderX Uni-Agent** (for `mugsun-ui`) | `your-project/.hbuilderx/uni-agent/skills/` | — |
 
-Need only one capability (for example, multi-dialect migrations)? Copy or symlink just the `mugsun-db` directory.
+Need only one capability (for example, multi-dialect migrations or uni-app x UI)? Copy or symlink just the `mugsun-db` / `mugsun-ui` directory.
 
 </details>
 

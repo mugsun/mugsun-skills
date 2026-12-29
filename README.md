@@ -61,22 +61,36 @@ flowchart LR
 
 ## 30 秒快速上手
 
-每个技能都是一个独立目录，包含一份带 YAML frontmatter 的 `SKILL.md`，兼容 **Antigravity**、**Claude Code**、**Codex**、**Cursor** 等支持 [Agent Skills](https://agentskills.io) 规范的编程助手。
+每个技能都是一个独立目录，包含一份带 YAML frontmatter 的 `SKILL.md`，兼容 **Antigravity**、**Claude Code**、**Codex**、**Cursor**、**Trae**、**Qoder**、**Windsurf**、**Cline / Roo Code**、**HBuilderX Uni-Agent** 等支持 [Agent Skills](https://agentskills.io) 规范的编程助手。
 
 ### 1. 克隆并装入技能目录
 
 ```bash
+# Gitee 镜像（中国大陆推荐）
+git clone https://gitee.com/mugsun/mugsun-skills.git
+
+# GitHub
 git clone https://github.com/mugsun/mugsun-skills.git
 
-# 方式 A：复制到项目技能目录（以 Claude Code 为例）
+# 方式 A（macOS / Linux）：复制到项目技能目录（以 Claude Code 为例）
 mkdir -p your-project/.claude/skills
 cp -r mugsun-skills/mugsun-* your-project/.claude/skills/
 
-# 方式 B：软链接安装（后续在 mugsun-skills 中 git pull 即可自动更新）
+# 方式 B（macOS / Linux）：软链接安装（后续在 mugsun-skills 中 git pull 即可自动更新）
 mkdir -p your-project/.claude/skills
 for d in "$(pwd)"/mugsun-skills/mugsun-*; do
   ln -sfn "$d" your-project/.claude/skills/"$(basename "$d")"
 done
+```
+
+Windows PowerShell 安装命令（按需将 `.claude\skills` 替换为下方目标 AI 工具目录）：
+
+```powershell
+git clone https://gitee.com/mugsun/mugsun-skills.git
+New-Item -ItemType Directory -Force -Path "your-project\.claude\skills" | Out-Null
+Get-ChildItem -Directory "mugsun-skills\mugsun-*" | ForEach-Object {
+  Copy-Item -Recurse -Force $_.FullName -Destination "your-project\.claude\skills\"
+}
 ```
 
 <details>
@@ -88,8 +102,13 @@ done
 | **Claude Code** | `your-project/.claude/skills/` | `~/.claude/skills/` |
 | **Codex** | `your-project/.agents/skills/` | `~/.agents/skills/` |
 | **Cursor** | `your-project/.cursor/skills/` | `~/.cursor/skills/` |
+| **Trae** | `your-project/.trae/skills/` | `~/.trae/skills/` |
+| **Qoder** | `your-project/.qoder/skills/` | `~/.qoder/skills/` |
+| **Windsurf** | `your-project/.windsurf/skills/` | `~/.windsurf/skills/` |
+| **Cline / Roo Code** | `your-project/.cline/skills/`（或 `.roo/skills/`） | `~/.cline/skills/`（或 `~/.roo/skills/`） |
+| **HBuilderX Uni-Agent**（`mugsun-ui` 适用） | `your-project/.hbuilderx/uni-agent/skills/` | — |
 
-仅需要其中某一项能力（例如只需要多库迁移规范）时，只复制或链接 `mugsun-db` 单个目录即可。
+仅需要其中某一项能力（例如只需要多库迁移规范或 uni-app x 组件规范）时，只复制或链接 `mugsun-db` / `mugsun-ui` 单个目录即可。
 
 </details>
 
