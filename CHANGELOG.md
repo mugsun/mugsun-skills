@@ -6,6 +6,9 @@
 
 ### 变更
 
+- 补充 `mugsun-debug` 移动端与小程序边界取证步骤：覆盖 `weixin-devtools-mcp`
+  自动化采证、`pages.json`/`app.json` 悬空 `usingComponents` 核查、鸿蒙
+  `Emulator` `-uiLayout`/`-click` 与 Android 主机 GPU 截屏约定。
 - 强化 `mugsun-debug` 第 1 阶段边界观测，补充 `chrome-devtools-mcp`
   多标签隔离取证与亮暗/窄屏仿真步骤；同步 `mugsun-ui` 组件文档链接至
   `mugsun.com`。

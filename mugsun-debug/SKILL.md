@@ -41,7 +41,8 @@ description: 在 mugsun 各仓库执行系统化根因排错（融合系统化�
 
 1. 先用无 mock 方式稳定复现问题：
    - 后端：`mvnd -B -pl <模块> test -Dtest=<类>`（`mugsun-boot-server` 须带 `-am`）或实调本地后端接口；
-   - 前端/联调：`pnpm test:smoke`、`pnpm test:patrol` 或无头 Playwright 抓真实 Console / Network（含 HTTP 200 业务 `code`）/ WS 帧；如已接入 `chrome-devtools-mcp`，优先用 `new_page`（可配 `isolatedContext` 隔离登录态）+ `emulate`（桌面 `1440×900` / 移动 `390×844` / 暗黑模式）+ `list_console_messages` / `list_network_requests` / `take_screenshot` 直接多标签取证。
+   - 前端/联调：`pnpm test:smoke`、`pnpm test:patrol` 或无头 Playwright 抓真实 Console / Network（含 HTTP 200 业务 `code`）/ WS 帧；如已接入 `chrome-devtools-mcp`，优先用 `new_page`（可配 `isolatedContext` 隔离登录态）+ `emulate`（桌面 `1440×900` / 移动 `390×844` / 暗黑模式）+ `list_console_messages` / `list_network_requests` / `take_screenshot` 直接多标签取证；
+   - 移动端/小程序：微信小程序接入 `weixin-devtools-mcp`（经 `wsEndpoint` 连微信开发者工具自动化端口）后用 `get_current_page` / `get_page_snapshot` / `list_console_messages` / `screenshot` 取证，并核查 `pages.json` / `app.json` 无悬空 `usingComponents` 声明；鸿蒙 DevEco `Emulator` CLI 用 `-uiLayout -i`、`-click`、`-screenshot` 配合 `hdc shell hilog` 采证；Android 主机 GPU 渲染下优先用 `adb emu screenrecord screenshot` 避免 `screencap` 全黑帧。
 2. **多层边界观测**：跨越代理/过滤器/异步回调的故障，先在每个组件边界采集一次真实入参与出参（请求 URL、请求头、响应体、状态码、日志堆栈），不要凭直觉跳猜。
 3. 查看近期相关提交（`git log -n 5`）和工作区状态，排除环境残留或未构建旧产物（例如未带 `-am` 吃到 `~/.m2` 旧 jar）。
 
