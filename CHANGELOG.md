@@ -6,6 +6,9 @@
 
 ### 变更
 
+- 强化 `mugsun-debug` 第 1 阶段边界观测，补充 `chrome-devtools-mcp`
+  多标签隔离取证与亮暗/窄屏仿真步骤；同步 `mugsun-ui` 组件文档链接至
+  `mugsun.com`。
 - 同步 `mugsun-ui` 技能至 `mugsun-uniappx-ui` `v1.1.0`：
   - 补充 `--ms-color-control-border`、`--ms-color-placeholder` 与
     `--ms-color-danger/success/warning-text` 语义令牌及 `0.5px` 发丝线约定。
@@ -24,6 +27,9 @@
 
 ### 新增
 
+- 新增第 13 套技能 `mugsun-article`，规范面向公众号、掘金、知乎与
+  VitePress 的实证技术文章创作、无头 Chrome 截图、Mermaid `@2x` 图表与
+  发布前隐私门禁，并同步中英文 `README` 至 13 套技能。
 - 新增第 12 套技能 `mugsun-ui`，规范 `uni-app x` 蒸汽模式五端接入、
   10 个 `ms-*` 包选型、暗黑与隐私门禁及 `ms-ui-doctor` 体检流程。
 - 同步中英文 `README` 技能全景至 12 套并更新 `mugsun-uniappx-ui` 至 `v1.0.4`。

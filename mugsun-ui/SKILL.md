@@ -79,7 +79,7 @@ ms-ui、Mugsun UI、mugsun-uniappx-ui、uni-app x 页面、蒸汽模式组件、
   - 嵌套 `<ms-popup>` 的全宽面板（如底部选择、操作表）传 `:body-padding="false"` 消除双层留白，严禁用负 margin 抵消父容器 padding。
 - **隐私与性能**：
   - 涉及应用商店上架隐私合同时，启动先传 `setupMsUI({ consentGranted: false })`，待用户同意隐私弹窗后调用 `grantMsConsent()` 再触发系统信息与性能档位探测。
-  - 需要多端参考组件 API 时，先读本地 `uni_modules/ms-ui/llms-index.json`（或在线 [uniappx/llms.txt](https://docs.mugsun.com/uniappx/llms.txt)）按需查单个组件，严禁凭记忆猜属性名与事件名。
+  - 需要多端参考组件 API 时，先读本地 `uni_modules/ms-ui/llms-index.json`（或在线 [uniappx/llms.txt](https://mugsun.com/uniappx/llms.txt)）按需查单个组件，严禁凭记忆猜属性名与事件名。
 
 ## 不适用于
 
@@ -90,7 +90,7 @@ ms-ui、Mugsun UI、mugsun-uniappx-ui、uni-app x 页面、蒸汽模式组件、
 ## 步骤
 
 1. **核对工程底座**：运行 `node uni_modules/ms-ui/scripts/ms-ui-doctor.mjs .`，确认蒸汽模式、样式隔离 2.0、全局样式、`theme.json` 与 `ms-feedback-dialog` 配置无误。
-2. **先查再写（零幻觉 API）**：打开 `uni_modules/ms-ui/llms-index.json`、`uni_modules/ms-ui/web-types.json` 或 [在线组件文档](https://docs.mugsun.com/uniappx/) 确认要用的组件标签、属性、`v-model`、事件与插槽；优先复用 9 套现成场景骨架（工作台、登录、表单、信息流、瀑布流、搜索、筛选、设置、性能实验室）。
+2. **先查再写（零幻觉 API）**：打开 `uni_modules/ms-ui/llms-index.json`、`uni_modules/ms-ui/web-types.json` 或 [在线组件文档](https://mugsun.com/uniappx/) 确认要用的组件标签、属性、`v-model`、事件与插槽；优先复用 9 套现成场景骨架（工作台、登录、表单、信息流、瀑布流、搜索、筛选、设置、性能实验室）。
 3. **编写页面代码**：
    - 优先使用 `<ms-page auto-theme>` 托管导航栏、暗黑根类、安全区与返回栈；自定义页面则绑定 `msThemeClass()` 并在 `onPageShow` 调用 `syncMsNavBar()`。
    - 多 TabBar 页在 `onPageShow` 调用 `activateFeedbackHost()` 确保命令式提示命中当前页。
