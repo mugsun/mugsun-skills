@@ -193,14 +193,14 @@ Every `SKILL.md` follows a uniform 6-section structure so agents consistently re
 
 | Repository | Version | Role |
 | --- | --- | --- |
-| [mugsun-boot](https://github.com/mugsun/mugsun-boot) | `v1.0.0` | Modular Spring Boot 4 backend (RBAC, multi-tenancy, workflow, analytics, GIS, AI, 6 SQL dialects) |
-| [mugsun-pc](https://github.com/mugsun/mugsun-pc) | `v1.0.0` | Vue 3.5 + Vite 7 + Element Plus admin console with dynamic permissions and light/dark themes |
-| [mugsun-core](https://github.com/mugsun/mugsun-core) | `v1.0.0` | Maven Central foundation (BOM + zero-Spring core tool + 16 Spring Boot 4 starters) |
+| [mugsun-boot](https://github.com/mugsun/mugsun-boot) | `v1.1.0` | Modular Spring Boot 4 backend (RBAC, multi-tenancy, workflow, analytics, GIS, AI, 6 SQL dialects) |
+| [mugsun-pc](https://github.com/mugsun/mugsun-pc) | `v1.1.0` | Vue 3.5 + Vite 7 + Element Plus admin console with dynamic permissions and light/dark themes |
+| [mugsun-core](https://github.com/mugsun/mugsun-core) | `v1.1.0` | Maven Central foundation (BOM + zero-Spring core tool + 17 Spring Boot 4 starters) |
 | [mugsun-track](https://github.com/mugsun/mugsun-track) | `v1.0.0` | Self-hosted browser analytics SDK (`@mugsun/track-web`: events, Web Vitals, errors & replay) |
-| [mugsun-uniappx-ui](https://github.com/mugsun/mugsun-uniappx-ui) | `v1.1.0` | Native uni-app x Vapor UI library for 5 platforms (151 components + 9 scene templates) |
-| `mugsun-app` | `v1.0.0` | Cross-platform uni-app x Vapor mobile app starter (12-page shell, 20 hooks, 7 repo skills & local MCP) |
-| [mugsun-docs](https://github.com/mugsun/mugsun-docs) | `v1.0.0` | Bilingual documentation site [mugsun.com](https://mugsun.com/en/) & `llms.txt` source |
-| **[mugsun-skills](https://github.com/mugsun/mugsun-skills)** | **`v1.0.0`** | **13 Agent Skills for AI coding workflows (planning, design, SQL migrations, Vapor UI, TDD, patrol, articles & review)** |
+| [mugsun-uniappx-ui](https://github.com/mugsun/mugsun-uniappx-ui) | `v1.1.1` | Native uni-app x Vapor UI library for 5 platforms (151 components + 9 scene templates) |
+| `mugsun-app` | `v1.1.0` | Cross-platform uni-app x Vapor mobile app starter (12-page shell, 20 hooks, 7 repo skills & local MCP) |
+| [mugsun-docs](https://github.com/mugsun/mugsun-docs) | `v1.1.0` | Bilingual documentation site [mugsun.com](https://mugsun.com/en/) & `llms.txt` source |
+| **[mugsun-skills](https://github.com/mugsun/mugsun-skills)** | **`v1.1.0`** | **13 Agent Skills for AI coding workflows (planning, design, SQL migrations, Vapor UI, TDD, patrol, articles & review)** |
 
 > ⭐ **100% MIT open source — no paywalls, no encrypted bundles.** If these skills make your AI coding agents sharper and save your team rework, give the repository a **Star** or open an [Issue](https://github.com/mugsun/mugsun-skills/issues) with feedback and ideas.
 

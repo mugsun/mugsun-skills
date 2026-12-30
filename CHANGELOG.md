@@ -4,8 +4,13 @@
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-30
+
 ### 变更
 
+- 同步 `mugsun-design` 与 `mugsun-ui` 至 `mugsun-core` `1.1.0`（`@ReadOnly` 读写分离）
+  及 `mugsun-uniappx-ui` `v1.1.1`（`--ms-color-primary-text` 与 `ms-page` 默认
+  `autoTheme`），齐平生态版本总表。
 - 强化 `mugsun-patrol` 与 `mugsun-roadmap` 的大规模 E2E 视觉验收与长任务调度纪律：
   - 明确「真交互 E2E 脚本并发采证 + MCP 核心页探索排错」分层原则，沉淀长期回归资产；
   - 强制录屏/批量视觉审片经一次性只读子 Agent 隔离，优先 `ffmpeg` 抽关键帧 PNG，

@@ -67,8 +67,9 @@ ms-ui、Mugsun UI、mugsun-uniappx-ui、uni-app x 页面、蒸汽模式组件、
   - 统一消费 `var(--ms-*, #{$ms-*})`（禁止不带回退值的 CSS 变量，禁止变量嵌套引用变量）。
   - 禁止后代/兄弟/子代关系选择器与 `:nth-child`；`@media` 仅允许 `prefers-color-scheme`。
   - 遮罩与深色浮层上的前景文字统一用 `var(--ms-color-on-overlay, #{$ms-color-on-overlay})`（`#ffffff`），严禁误用会随黑曜石暗黑翻转的 `--ms-color-on-primary`。
-  - `v1.1.0` 令牌与发丝线：未选中控件边框使用 `--ms-color-control-border`，占位文案使用 `--ms-color-placeholder`，小字与图标语义前景色使用 `--ms-color-danger-text` / `--ms-color-success-text` / `--ms-color-warning-text`；分割线统一采用 `0.5px` 光学发丝线（`scaleY(0.5)` / `scaleX(0.5)`）。
-- **`v1.1.0` 默认外观与新增属性**：
+  - `v1.1.1` 令牌与发丝线：未选中控件边框使用 `--ms-color-control-border`，占位文案使用 `--ms-color-placeholder`，品牌与语义文本/图标前景色使用 `--ms-color-primary-text` / `--ms-color-danger-text` / `--ms-color-success-text` / `--ms-color-warning-text`；分割线统一采用 `0.5px` 光学发丝线（`scaleY(0.5)` / `scaleX(0.5)`）。
+- **`v1.1.1` 默认外观与新增属性**：
+  - `ms-page` 默认开启 `autoTheme=true`，自动托管暗黑根类与系统栏同步。
   - `ms-button` 默认 `shape="rectangle"`（`8px` 圆角，胶囊形态显式传 `shape="round"`），`md` 档位为 `40px / 14px / 500`。
   - `ms-modal` 默认 `buttonLayout="flush"`（通栏 `0.5px` 发丝线操作栏，保留 `inset` 与 `vertical` 布局）。
   - `ms-divider` 默认 `hairline=true`；`ms-overlay` 默认 `fullScreen=true`（Web 端覆盖 `44px` 顶栏，需保留顶栏时传 `:full-screen="false"`）。

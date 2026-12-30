@@ -21,7 +21,7 @@ description: 为 mugsun-boot 设计新的业务模块（实体、Mapper、Servic
 
 ## 默认值
 
-- **实体与返回**：继承 `com.mugsun.core.mybatis.base.BaseEntity`（`id`/`createTime`/`updateTime`/`isDeleted`），不重复声明；接口统一返回 `R<T>`；默认不开数据权限。
+- **实体与返回**：继承 `com.mugsun.core.mybatis.base.BaseEntity`（`id`/`createTime`/`updateTime`/`isDeleted`），不重复声明；接口统一返回 `R<T>`；默认不开数据权限；只读查询分流统一使用 `mugsun-core` `1.1.0` 的 `com.mugsun.core.datasource.@ReadOnly`（由 `ReadOnlyAnnotationGuardTest` 守卫）。
 - **数据库迁移**：六方言同号迁移与保留字/Oracle 空串/列宽 `>= 255` 等铁律统一遵循 `mugsun-db`（由 `SqlReservedWordGuardTest`、`SingleBaselineMigrationGuardTest` 等 CI 守卫兜底）。
 - **成熟轮子与 2000★ 依赖分水岭**：
   - **万星行业大轮子必用**（Spring Cloud Alibaba、OpenFeign、Sentinel、Seata、Resilience4j、Spring Security、BouncyCastle、Bucket4j、Caffeine、Micrometer 等）；仅当成熟库确有契约缺口且 ROI 明确为高时，在其上写最小薄胶水层，并在设计说明注明「备选对比 + 缺口与 ROI 依据」。
