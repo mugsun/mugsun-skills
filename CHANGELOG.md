@@ -8,8 +8,8 @@
 
 - 强化 `mugsun-patrol` 与 `mugsun-roadmap` 的大规模 E2E 视觉验收与长任务调度纪律：
   - 明确「真交互 E2E 脚本并发采证 + MCP 核心页探索排错」分层原则，沉淀长期回归资产；
-  - 强制录屏/批量视觉审片经一次性只读子 Agent 上下文隔离（`low` 初筛、`high` 精查），
-    防止高分视频帧拖慢长驻会话；
+  - 强制录屏/批量视觉审片经一次性只读子 Agent 隔离，优先 `ffmpeg` 抽关键帧 PNG，
+    禁止循环叠加多段高分/高 FPS 视频拖慢推理；
   - 补充短命 Worker（≤ 15–20 项）、单仓单写隔离与重 CPU 门禁串行互斥约束。
 - 补充 `mugsun-debug` 移动端与小程序边界取证步骤：覆盖 `weixin-devtools-mcp`
   自动化采证、`pages.json`/`app.json` 悬空 `usingComponents` 核查、鸿蒙
