@@ -6,6 +6,14 @@
 
 ### 变更
 
+- 复盘 Android 16 真机 P0 崩溃与 49 项回归契约，升级四套核心技能：
+  - `mugsun-ui`：纠正 `==` 适用边界（禁混比键名/序号），补齐 `:style` 恒返
+    `{}`、Android 禁脚本 `transform` 叠 CSS 过渡、`@touchcancel` 必配对、
+    `354px` 窄屏与进离页崩溃日志实证；
+  - `mugsun-audit`：新增状态机异步 `seq`/快照锁、`@touchcancel`、正则
+    `lastIndex`、脱敏与蒸汽防闪退阻塞门禁，并将窄屏下探至 `354px` 与全仓横扫；
+  - `mugsun-tdd` / `mugsun-patrol`：新增对抗式边界四类必测清单与「发现 1 处
+    系统性缺陷即全仓横扫同类 + F0 契约沉淀」纪律。
 - 同步 `ms-ui` 版本基线至 `v1.1.3`，并在 `mugsun-ui` 补充 `revokeMsConsent()`
   与 Android 16 真机安全区/手势避让说明。
 - 修复 `mugsun-db` 迁移转换与守卫说明：新增 `scripts/convert-new.py` 隔离转换

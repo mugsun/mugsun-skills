@@ -62,7 +62,7 @@ ms-ui、Mugsun UI、mugsun-uniappx-ui、uni-app x 页面、蒸汽模式组件、
 
 ### 蒸汽模式与视觉硬红线
 
-- **标准 TypeScript**：统一 `<script setup lang="ts">`，禁止 Options API 与 `UTSJSONObject` 专用方法；空值与枚举比较优先 `==` / `!=` 以贴合蒸汽规范。
+- **标准 TypeScript**：统一 `<script setup lang="ts">`，禁止 Options API 与 `UTSJSONObject` 专用方法；判空用 `== null` / `!= null`，跨类型键名、Tab `name` 或异步序号严禁裸 `==`（防 `0 == ''` 误判），须显式类型收窄或 `Object.is()`。
 - **CSS 与主题令牌**：
   - 统一消费 `var(--ms-*, #{$ms-*})`（禁止不带回退值的 CSS 变量，禁止变量嵌套引用变量）。
   - 禁止后代/兄弟/子代关系选择器与 `:nth-child`；`@media` 仅允许 `prefers-color-scheme`。
@@ -78,10 +78,12 @@ ms-ui、Mugsun UI、mugsun-uniappx-ui、uni-app x 页面、蒸汽模式组件、
   - 所有可见文字放在 `<text>` 内；`flatten` 仅可用于纯静态展示节点，严禁与 `v-if` / `v-show` / `@click` / 动画或动态 `:class` 共用。
   - 页面骨架优先使用 `<ms-page auto-theme>`；页级 `<ms-popup>` / `<ms-modal>` / `<ms-drawer>` / `<ms-feedback-host>` 放在 `#overlay` 插槽内，避免被 `<scroll-view>` 裁切或随多态切换销毁。
   - 嵌套 `<ms-popup>` 的全宽面板（如底部选择、操作表）传 `:body-padding="false"` 消除双层留白，严禁用负 margin 抵消父容器 padding。
-- **隐私与性能**：
-  - 涉及应用商店上架隐私合同时，启动先传 `setupMsUI({ consentGranted: false })`，待用户同意隐私弹窗后调用 `grantMsConsent()` 再触发系统信息与性能档位探测；用户撤回隐私协议时调用 `revokeMsConsent()`（`v1.1.3`）停用主题系统监听。
-  - `v1.1.3` 真机加固：Android 16 蒸汽模式禁止给动态 `:style` 传裸对象外缺兜底或高频取消原生动画；底部弹层/选择器/键盘与聊天底栏已内置手势避让，`ms-page` 与 `ms-footer-bar` 自动去重底部安全区，避免重复叠加。
-  - 需要多端参考组件 API 时，先读本地 `uni_modules/ms-ui/llms-index.json`（或在线 [uniappx/llms.txt](https://mugsun.com/uniappx/llms.txt)）按需查单个组件，严禁凭记忆猜属性名与事件名。
+- **隐私、手势与 Android 16 蒸汽运行期红线**：
+  - 隐私合规：启动先传 `setupMsUI({ consentGranted: false })`，同意后调 `grantMsConsent()`，撤回时调 `revokeMsConsent()`（`v1.1.3`）停用主题监听；调试存储预览必脱敏 token/密钥/手机号。
+  - **防原生闪退**：动态 `:style` 恒返可枚举对象 `{}`（严禁返回 `undefined`/`null`，防 Android 5.39 蒸汽引擎 `TypeError`）；Android 端脚本直写 `transform` 的节点严禁同挂 CSS `transition-property: transform`（防进/离页 `CancelAllAnimations` / `AnimationPropertyOwnership::Release` SIGSEGV）。
+  - **手势、异步与边界**：凡绑 `@touchstart`/`@touchmove`/`@touchend` 的交互组件必成对补 `@touchcancel` 复位（禁误提交）；异步钩子（`beforeChange`/校验/上传/录像/WebView）必用单调序号 + `isDestroyed` 防过期回包；复用正则须重置 `lastIndex = 0`。
+  - **Android 16 适配与窄屏**：底部弹层/选择器/键盘/对话栏须预留底部手势避让，`ms-page` 与 `ms-footer-bar` 协同去重安全区；暗黑浮层危险色过 WCAG AA `>= 4.5:1`；窄屏核验下探至 `354px`（Android DPI 实宽）。
+  - 查组件 API 先读本地 `uni_modules/ms-ui/llms-index.json`（或在线 [uniappx/llms.txt](https://mugsun.com/uniappx/llms.txt)），严禁凭记忆猜属性名与事件名。
 
 ## 不适用于
 
@@ -99,7 +101,7 @@ ms-ui、Mugsun UI、mugsun-uniappx-ui、uni-app x 页面、蒸汽模式组件、
    - 如需局部换肤（例如浅色页内嵌暗黑卡片），使用 `<ms-config-provider theme="dark">` 包裹，不手写硬编码色值。
 4. **自检红线与体检**：再次运行 `node uni_modules/ms-ui/scripts/ms-ui-doctor.mjs . --strict`，确保 0 `ERROR`、0 `WARN`（零非授权 `@media`、零 `flatten` 误用、零无回退 `--ms-*` 变量）。
 5. **多端核验**：
-   - 在目标端（Web / 微信小程序 / App）实跑页面，核对亮色与暗黑对比度、窄屏（320px）与大字号（`.ms-scale-lg`）无溢出、返回键逐层关闭弹层。
+   - 在目标端（Web / 微信小程序 / App）实跑「进页 → 交互 → 离页卸载」全生命周期并拉崩溃日志，核对亮/暗对比度（含浮层危险色 `>= 4.5:1`）、窄屏（`354px`/`320px`）、Android 16 底部手势避让、大字号（`.ms-scale-lg`）与返回键逐层关弹层。
    - 微信小程序发布构建确认主包不超限（开启 `lazyCodeLoading: "requiredComponents"` 并按需分包）。
 
 ## 产出
