@@ -25,12 +25,14 @@ BOOT_HEALTH_URL="${BOOT_HEALTH_URL:-http://localhost:8080/actuator/health}"
 
 WITH_MUTATION=0
 WITH_FAST=0
+WITH_ALL_REPOS=0
 OFFLINE=0
 NO_FAIL=0
 
 usage() {
   cat <<'EOF'
 用法: run-patrol.sh [选项]
+  --all-repos      追加全生态多仓门禁（cloud/core/track/app/ui/sdk/start/docs，严格 fail-closed）
   --with-fast      加跑 mugsun-boot 全仓 -Pfast 并行单测
   --with-mutation  加跑默认 PITest（5 个核心安全类）+ StrykerJS 变异探针
   --offline        Maven 传 -o 离线模式（确认本地 ~/.m2 齐全时提速）
@@ -42,6 +44,7 @@ EOF
 
 for arg in "$@"; do
   case "$arg" in
+    --all-repos) WITH_ALL_REPOS=1 ;;
     --with-mutation) WITH_MUTATION=1 ;;
     --with-fast) WITH_FAST=1 ;;
     --offline) OFFLINE=1 ;;
@@ -119,12 +122,45 @@ if ! (cd "$BOOT_DIR" && "$MVN_BIN" "${MVN_FLAGS[@]}" -pl mugsun-boot-server -am 
   BOOT_CONTRACT_STATUS="FAIL"
 fi
 
-# 3. 仓内 CI 门禁脚本（拆成两次独立判断，避免 { ...; } || 禁用 set -e 吞掉前项失败）
+# 3. 仓内 CI 门禁脚本。必查项按 FAIL > SKIPPED > PASS 汇总，条件不适用不阻断。
 CI_SCRIPTS_STATUS="PASS"
+CI_SKIPPED=""
 CI_SCRIPTS_LOG="$LOG_DIR/03-ci-scripts.log"
 echo "[patrol] 3/6 运行仓内迁移守卫与离线图标门禁..."
 : >"$CI_SCRIPTS_LOG"
-echo "=== check-released-migrations.sh ===" >>"$CI_SCRIPTS_LOG"
+
+skip_ci_check() {
+  echo "[SKIPPED] $1" >>"$CI_SCRIPTS_LOG"
+  CI_SKIPPED="${CI_SKIPPED:+${CI_SKIPPED}；}$1"
+  if [ "$CI_SCRIPTS_STATUS" != "FAIL" ]; then
+    CI_SCRIPTS_STATUS="SKIPPED"
+  fi
+}
+
+# 参数为工作目录、脚本路径、可选的解释器及其参数（兼容 macOS Bash 3.2 set -u 空 "$@"）。
+run_ci_check() {
+  local dir="$1" script="$2"
+  shift 2
+  echo "=== $script ===" >>"$CI_SCRIPTS_LOG"
+  if [ ! -f "$dir/$script" ]; then
+    skip_ci_check "$script 文件不存在"
+  elif [ "$#" -gt 0 ]; then
+    if (cd "$dir" && "$@" "$script") >>"$CI_SCRIPTS_LOG" 2>&1; then
+      echo "[PASS] $script" >>"$CI_SCRIPTS_LOG"
+    else
+      echo "[FAIL] $script" >>"$CI_SCRIPTS_LOG"
+      CI_SCRIPTS_STATUS="FAIL"
+    fi
+  else
+    if (cd "$dir" && "$script") >>"$CI_SCRIPTS_LOG" 2>&1; then
+      echo "[PASS] $script" >>"$CI_SCRIPTS_LOG"
+    else
+      echo "[FAIL] $script" >>"$CI_SCRIPTS_LOG"
+      CI_SCRIPTS_STATUS="FAIL"
+    fi
+  fi
+}
+
 BASE_REF=""
 if git -C "$BOOT_DIR" rev-parse --verify origin/main >/dev/null 2>&1; then
   BASE_REF="origin/main"
@@ -132,32 +168,25 @@ elif git -C "$BOOT_DIR" rev-parse --verify HEAD~1 >/dev/null 2>&1; then
   BASE_REF="HEAD~1"
 fi
 if [ -n "$BASE_REF" ]; then
-  if ! (cd "$BOOT_DIR" && BASE_SHA="$BASE_REF" scripts/check-released-migrations.sh >>"$CI_SCRIPTS_LOG" 2>&1); then
-    CI_SCRIPTS_STATUS="FAIL"
+  BASE_SHA="$BASE_REF" run_ci_check "$BOOT_DIR" scripts/check-released-migrations.sh
+else
+  skip_ci_check "check-released-migrations.sh 无法解析 BASE_SHA（origin/main 和 HEAD~1 均不可用）"
+fi
+if command -v python3 >/dev/null 2>&1; then
+  run_ci_check "$BOOT_DIR" scripts/ci/test_migration_guard.py python3 -B
+else
+  skip_ci_check "test_migration_guard.py 缺少 python3"
+fi
+BOOT_DIR="$BOOT_DIR" BOOT_REF='' run_ci_check "$PC_DIR" scripts/ci/check-offline-icons-vs-boot.sh
+if [ -d "$PC_DIR/dist/assets" ]; then
+  run_ci_check "$PC_DIR" scripts/ci/check-dist-no-eval.sh bash
+  if [ -f "$PC_DIR/scripts/ci/check-dist-budget.sh" ]; then
+    run_ci_check "$PC_DIR" scripts/ci/check-dist-budget.sh bash
+  else
+    echo "[N/A] 未提供可选脚本 check-dist-budget.sh" >>"$CI_SCRIPTS_LOG"
   fi
 else
-  echo "WARN: 无法解析 BASE_SHA，跳过 check-released-migrations.sh" >>"$CI_SCRIPTS_LOG"
-fi
-echo "=== test_migration_guard.py ===" >>"$CI_SCRIPTS_LOG"
-if [ -f "$BOOT_DIR/scripts/ci/test_migration_guard.py" ] && command -v python3 >/dev/null 2>&1; then
-  if ! (cd "$BOOT_DIR" && python3 -B scripts/ci/test_migration_guard.py >>"$CI_SCRIPTS_LOG" 2>&1); then
-    CI_SCRIPTS_STATUS="FAIL"
-  fi
-fi
-echo "=== check-offline-icons-vs-boot.sh ===" >>"$CI_SCRIPTS_LOG"
-if ! (cd "$PC_DIR" && BOOT_DIR="$BOOT_DIR" BOOT_REF='' scripts/ci/check-offline-icons-vs-boot.sh >>"$CI_SCRIPTS_LOG" 2>&1); then
-  CI_SCRIPTS_STATUS="FAIL"
-fi
-if [ -d "$PC_DIR/dist/assets" ]; then
-  echo "=== check-dist-no-eval.sh & check-dist-budget.sh ===" >>"$CI_SCRIPTS_LOG"
-  if ! (cd "$PC_DIR" && bash scripts/ci/check-dist-no-eval.sh >>"$CI_SCRIPTS_LOG" 2>&1); then
-    CI_SCRIPTS_STATUS="FAIL"
-  fi
-  if [ -f "$PC_DIR/scripts/ci/check-dist-budget.sh" ]; then
-    if ! (cd "$PC_DIR" && bash scripts/ci/check-dist-budget.sh >>"$CI_SCRIPTS_LOG" 2>&1); then
-      CI_SCRIPTS_STATUS="FAIL"
-    fi
-  fi
+  echo "[N/A] 无构建产物，check-dist-no-eval.sh 和 check-dist-budget.sh 不适用" >>"$CI_SCRIPTS_LOG"
 fi
 
 # 4. 前端静态检查 + 全部单测（typecheck + lint + vitest）
@@ -184,7 +213,7 @@ fi
 PC_SMOKE_STATUS="SKIPPED"
 PC_SMOKE_LOG="$LOG_DIR/05a-pc-smoke.log"
 PC_PATROL_STATUS="SKIPPED"
-PC_PATROL_NOTE="前后端服务未同时在线（$SMOKE_BASE_URL / $BOOT_HEALTH_URL），跳过在线探测"
+PC_PATROL_NOTE="前后端服务未同时在线（$SMOKE_BASE_URL / ${BOOT_HEALTH_URL}），跳过在线探测"
 PC_PATROL_JSON="$LOG_DIR/menu-patrol.json"
 PC_PATROL_LOG="$LOG_DIR/05b-pc-menu-patrol.log"
 
@@ -237,12 +266,57 @@ if [ "$WITH_MUTATION" -eq 1 ]; then
   fi
 fi
 
+# 8. 可选：--all-repos 全生态多仓快速确定性门禁（FAIL > SKIPPED > PASS，严格 fail-closed）
+ECO_REPOS_STATUS="N/A"
+ECO_REPOS_SKIPPED=""
+ECO_REPOS_LOG="$LOG_DIR/08-eco-repos.log"
+if [ "$WITH_ALL_REPOS" -eq 1 ]; then
+  ECO_REPOS_STATUS="PASS"
+  echo "[patrol] 8/8 运行全生态多仓门禁（cloud/core/track/app/ui/sdk/start/docs）..."
+  : >"$ECO_REPOS_LOG"
+
+  skip_eco_check() {
+    echo "[SKIPPED] $1" >>"$ECO_REPOS_LOG"
+    ECO_REPOS_SKIPPED="${ECO_REPOS_SKIPPED:+${ECO_REPOS_SKIPPED}；}$1"
+    if [ "$ECO_REPOS_STATUS" != "FAIL" ]; then
+      ECO_REPOS_STATUS="SKIPPED"
+    fi
+  }
+
+  run_eco_cmd() {
+    local repo="$1" label="$2" req_cmd="$3"
+    shift 3
+    local dir="$MUGSUN_ROOT/$repo"
+    echo "=== $repo: $label ===" >>"$ECO_REPOS_LOG"
+    if [ ! -d "$dir" ]; then
+      skip_eco_check "$repo 目录不存在"
+    elif [ -n "$req_cmd" ] && ! command -v "$req_cmd" >/dev/null 2>&1; then
+      skip_eco_check "$repo/$label 缺少 $req_cmd"
+    elif (cd "$dir" && "$@") >>"$ECO_REPOS_LOG" 2>&1; then
+      echo "[PASS] $repo: $label" >>"$ECO_REPOS_LOG"
+    else
+      echo "[FAIL] $repo: $label" >>"$ECO_REPOS_LOG"
+      ECO_REPOS_STATUS="FAIL"
+    fi
+  }
+
+  run_eco_cmd "mugsun-cloud" "domain-db-isolation" "python3" python3 -B scripts/check_domain_db_isolation.py --all-dialects
+  run_eco_cmd "mugsun-cloud" "dev-databases" "bash" bash scripts/test_dev_databases.sh
+  run_eco_cmd "mugsun-core" "workflows" "python3" python3 scripts/check-workflows.py
+  run_eco_cmd "mugsun-track" "typecheck+test" "npm" bash -c 'npm run typecheck && npm test'
+  run_eco_cmd "mugsun-app" "check:all" "npm" npm run check:all
+  run_eco_cmd "mugsun-uniappx-ui" "verify-all" "node" node scripts/verify-all.mjs --ci
+  run_eco_cmd "mugsun-uniappx-sdk" "check-sdk" "node" bash -c 'node scripts/check-sdk.mjs && node scripts/sync-shared.mjs --check && node scripts/api-snapshot.mjs --check'
+  run_eco_cmd "mugsun-start" "prepare-archives" "bash" bash deploy/test-prepare-archives.sh
+  run_eco_cmd "mugsun-docs" "workflows+sync-tests" "python3" bash -c 'python3 scripts/check-workflows.py && python3 scripts/test-upstream-sync.py'
+fi
+
 # 汇总生成统一 5 列状态表 PATROL_REPORT.md（保留已有「已完成」「已阻塞」历史行）
 set +e
 node - "$REPORT_FILE" "$NOW" "$LOG_DIR" "$NO_FAIL" \
   "$BOOT_GUARD_STATUS" "$BOOT_GUARD_LOG" \
   "$BOOT_CONTRACT_STATUS" "$BOOT_CONTRACT_LOG" \
-  "$CI_SCRIPTS_STATUS" "$CI_SCRIPTS_LOG" \
+  "$CI_SCRIPTS_STATUS" "$CI_SCRIPTS_LOG" "$CI_SKIPPED" \
   "$PC_TYPE_STATUS" "$PC_TYPE_LOG" \
   "$PC_LINT_STATUS" "$PC_LINT_LOG" \
   "$PC_UNIT_STATUS" "$PC_UNIT_LOG" \
@@ -250,14 +324,15 @@ node - "$REPORT_FILE" "$NOW" "$LOG_DIR" "$NO_FAIL" \
   "$PC_PATROL_STATUS" "$PC_PATROL_NOTE" "$PC_PATROL_JSON" "$PC_PATROL_LOG" \
   "$BOOT_FAST_STATUS" "$BOOT_FAST_LOG" \
   "$MUT_BOOT_STATUS" "$MUT_BOOT_LOG" \
-  "$MUT_PC_STATUS" "$MUT_PC_LOG" <<'NODE'
+  "$MUT_PC_STATUS" "$MUT_PC_LOG" \
+  "$ECO_REPOS_STATUS" "$ECO_REPOS_LOG" "$ECO_REPOS_SKIPPED" <<'NODE'
 const fs = require('node:fs')
 const path = require('node:path')
 const [
   reportFile, now, logDir, noFailStr,
   bootGuardStatus, bootGuardLog,
   bootContractStatus, bootContractLog,
-  ciScriptsStatus, ciScriptsLog,
+  ciScriptsStatus, ciScriptsLog, ciSkipped,
   pcTypeStatus, pcTypeLog,
   pcLintStatus, pcLintLog,
   pcUnitStatus, pcUnitLog,
@@ -265,7 +340,8 @@ const [
   pcPatrolStatus, pcPatrolNote, pcPatrolJson, pcPatrolLog,
   bootFastStatus, bootFastLog,
   mutBootStatus, mutBootLog,
-  mutPcStatus, mutPcLog
+  mutPcStatus, mutPcLog,
+  ecoReposStatus, ecoReposLog, ecoReposSkipped
 ] = process.argv.slice(2)
 
 const noFail = noFailStr === '1'
@@ -340,8 +416,22 @@ const addItem = (level, summary, note) => {
 if (bootGuardStatus === 'FAIL') {
   addItem('P0', `[boot] 架构/i18n 守卫失败：${extractJunitFailure(bootGuardLog)}`, `日志: ${bootGuardLog}`)
 }
+const ciSkipNote = ciSkipped ? `SKIPPED（未执行）：${ciSkipped}` : ''
+const ciSummary = ciScriptsStatus === 'PASS' ? '适用项全部通过'
+  : [ciScriptsStatus === 'FAIL' ? '门禁失败，见队列' : '门禁未完成', ciSkipNote].filter(Boolean).join('；')
 if (ciScriptsStatus === 'FAIL') {
   addItem('P0', `[ci] 仓内门禁脚本失败：${extractTailMatching(ciScriptsLog, /error|fail|缺失|mismatch/i)}`, `日志: ${ciScriptsLog}`)
+} else if (ciScriptsStatus === 'SKIPPED') {
+  addItem('P0', `[ci] 仓内门禁未完成，${ciSkipNote}`, `日志: ${ciScriptsLog}`)
+}
+const ecoSkipNote = ecoReposSkipped ? `SKIPPED（未执行）：${ecoReposSkipped}` : ''
+const ecoSummary = ecoReposStatus === 'N/A' ? '未启用（加 --all-repos 开启）'
+  : ecoReposStatus === 'PASS' ? '全生态 8 仓门禁通过'
+  : [ecoReposStatus === 'FAIL' ? '多仓门禁存在失败，见队列' : '多仓门禁未完成', ecoSkipNote].filter(Boolean).join('；')
+if (ecoReposStatus === 'FAIL') {
+  addItem('P0', `[eco] 全生态多仓门禁失败：${extractTailMatching(ecoReposLog, /\[FAIL\]|error|fail/i)}`, `日志: ${ecoReposLog}`)
+} else if (ecoReposStatus === 'SKIPPED') {
+  addItem('P0', `[eco] 全生态多仓门禁未完成，${ecoSkipNote}`, `日志: ${ecoReposLog}`)
 }
 if (pcSmokeStatus === 'FAIL') {
   addItem('P0', `[pc] 黄金冒烟失败（test:smoke）：${extractTailMatching(pcSmokeLog, /Error:|Expected:|Received:|✘|failed/i)}`, `日志: ${pcSmokeLog}`)
@@ -448,7 +538,7 @@ const historyTable = preservedRows.length
 
 const md = `# mugsun 健康巡检报告（PATROL_REPORT）
 
-> 最近巡检时间：${now} | 范围：\`mugsun-boot\` + \`mugsun-pc\` | 原始日志：\`${logDir}\`
+> 最近巡检时间：${now} | 范围：${ecoReposStatus === 'N/A' ? '\`mugsun-boot\` + \`mugsun-pc\`' : '全系列生态仓（\`boot\`/\`pc\`/\`cloud\`/\`core\`/\`track\`/\`app\`/\`ui\`/\`sdk\`/\`start\`/\`docs\`）'} | 原始日志：\`${logDir}\`
 > 待处理汇总：**P0 = ${p0Count}**，**P1 = ${p1Count}**，**P2 = ${p2Count}**
 
 ## 探针总览
@@ -457,7 +547,7 @@ const md = `# mugsun 健康巡检报告（PATROL_REPORT）
 | --- | --- | --- | --- |
 | 后端全 5 模块架构与 i18n 守卫 | ${bootGuardStatus} | ${bootGuardStatus === 'PASS' ? '全部守卫通过' : '存在失败，见队列'} | \`${path.basename(bootGuardLog)}\` |
 | 后端契约清单（\`DemoReadOnlyEndpointsTest\`，\`-am\`） | ${bootContractStatus} | ${bootContractStatus === 'PASS' ? '契约同步' : '存在漂移红灯，见队列'} | \`${path.basename(bootContractLog)}\` |
-| 仓内 CI 门禁（迁移守卫 + 离线图标 + 产物预算） | ${ciScriptsStatus} | ${ciScriptsStatus === 'PASS' ? '全部通过' : '门禁失败，见队列'} | \`${path.basename(ciScriptsLog)}\` |
+| 仓内 CI 门禁（迁移守卫 + 离线图标 + 产物预算） | ${ciScriptsStatus} | ${escCell(ciSummary)} | \`${path.basename(ciScriptsLog)}\` |
 | 前端 TypeScript（\`pnpm typecheck\`） | ${pcTypeStatus} | ${pcTypeStatus === 'PASS' ? '0 类型错误' : '存在 TS 错误'} | \`${path.basename(pcTypeLog)}\` |
 | 前端 ESLint（\`pnpm lint\`） | ${pcLintStatus} | ${pcLintStatus === 'PASS' ? '0 报错' : '存在 lint 错误'} | \`${path.basename(pcLintLog)}\` |
 | 前端单测（\`pnpm test\`） | ${pcUnitStatus} | ${pcUnitStatus === 'PASS' ? '全部通过' : '存在单测失败'} | \`${path.basename(pcUnitLog)}\` |
@@ -466,6 +556,7 @@ const md = `# mugsun 健康巡检报告（PATROL_REPORT）
 | 后端全量快速单测（\`--with-fast\`） | ${bootFastStatus} | ${bootFastStatus === 'SKIPPED' ? '未启用' : bootFastStatus} | \`${path.basename(bootFastLog)}\` |
 | 后端核心安全类 PITest（\`--with-mutation\`） | ${mutBootStatus} | ${mutBootSummary} | \`${path.basename(mutBootLog)}\` |
 | 前端核心工具 StrykerJS（\`--with-mutation\`） | ${mutPcStatus} | ${mutPcSummary} | \`${path.basename(mutPcLog)}\` |
+| 全生态多仓门禁（\`--all-repos\`） | ${ecoReposStatus} | ${escCell(ecoSummary)} | \`${path.basename(ecoReposLog)}\` |
 
 ## 待处理问题队列（与 mugsun-roadmap 共用统一状态表）
 

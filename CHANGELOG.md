@@ -4,6 +4,19 @@
 
 ## [Unreleased]
 
+### 变更
+
+- 修复 `mugsun-db` 迁移转换与守卫说明：新增 `scripts/convert-new.py` 隔离转换
+  单份未发布 PG 迁移（防覆写已发布 SQL，支持合理大小写与次版本），同步主库六
+  目录与埋点库双目录、`ColumnCapacityGuardTest` 及 `--dry-run` 用法。
+- 加固 `mugsun-doc` 上游同步核验步骤：要求 `--json --require-all` 核对无漂移
+  与零 `git.errors`，并同步第 9 步为检查 `Docs CI` 内置 `deploy` 作业。
+- 升级 `mugsun-patrol` 巡检脚本与范围：探针 3 严守 `FAIL > SKIPPED > PASS`
+  fail-closed 纪律，修复 Bash 3.2 `set -u` 空参数兼容，取消 `mugsun-cloud`
+  排除并新增 `--all-repos` 全生态 10 仓门禁支持。
+- 在 `mugsun-audit` 下沉四道永久阻塞门禁：事务内禁存储/远程 I/O 与全库
+  Redis `SCAN`、六方言禁裸 `.forUpdate()`、反向中文异常 i18n、SDK 禁假桩放水。
+
 - 同步 `ms-ui` 版本基线至 `v1.1.2` 并保持 0 drift
 
 ## [1.1.0] - 2026-12-30

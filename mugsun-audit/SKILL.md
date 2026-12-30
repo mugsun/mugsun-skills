@@ -38,10 +38,14 @@ description: 审查 mugsun 各仓库的代码改动，按阻塞 / 建议 / 可�
    - **跨租户、数据权限与审计清洗**：跨租户仅走最小范围 `TenantContext.ignore/execute`；受控表是否登记并加 `@DataScope`；新接口是否加权限注解且清洗请求体审计字段。
    - **六方言数据库铁律（对照 `mugsun-db` 与 CI 守卫）**：
      - 动已发布迁移哪怕一字节、六方言不同号同义 → **阻塞**；
-     - 命中保留字靠引号硬扛（第三方不可变表如 Seata `undo_log` 除外）、Oracle `DEFAULT '' NOT NULL` 或重复 `NOT NULL`、MySQL/SQL Server 改列丢 `NOT NULL`、口令/密文列 `< VARCHAR(255)` → **阻塞**（确认 `SqlReservedWordGuardTest`、`SingleBaselineMigrationGuardTest` 绿灯）。
+     - 命中保留字靠引号硬扛（第三方不可变表如 Seata `undo_log` 除外）、Oracle `DEFAULT '' NOT NULL` 或重复 `NOT NULL`、MySQL/SQL Server 改列丢 `NOT NULL`、口令/密文列 `< VARCHAR(255)` → **阻塞**（确认 `SqlReservedWordGuardTest`、`SingleBaselineMigrationGuardTest` 绿灯）；
+     - 六方言模块严禁裸调 MyBatis-Flex `.forUpdate()`（SQL Server 不改写直接报语法错），必须经 `RuntimeSql.lockRow()` 走 `WITH (UPDLOCK, ROWLOCK)` → **阻塞**（核 `SqlServerForUpdateGuardTest`）。
+   - **事务边界与热路径禁区**：
+     - `@Transactional` 或 `TransactionTemplate` 持锁/事务内严禁执行对象存储上传/删除（须走 Claim-Check 事务外 I/O）、Feign/HTTP 远程调用或全键空间 Redis `SCAN` → **阻塞**（核 `NoStorageIoInTransactionGuardTest`）；
+     - 反向中文异常 i18n：后端新增中文 `ServiceException` 必须同步补齐英文翻译 → **阻塞**（核 `ServiceExceptionI18nGuardTest`）。
    - **真实容器端到端验收门禁**：改动涉及架构、认证鉴权、网关/WebSocket（含 `Origin` 校验）、数据库迁移、容器镜像/`ENTRYPOINT`（防 exec 吞 `JAVA_OPTS`）或跨服务调用，仅有纯单测/Mock 而缺真容器 + 空库冷启动 + 真浏览器/接口实证 → **阻塞**。
    - **代码注释洁净门禁**：源码注释禁止出现 `@author`/作者署名/邮箱、复述代码逻辑的废话注释、修复史/工单/竞品对比话术 → **建议**（公开仓发版前记**阻塞**）。
-   - **`mugsun-app` 蒸汽模式与合规门禁**：审查 `mugsun-app` 改动须核验 `npm run check:all` 全绿（含蒸汽红线与全量单测）；严禁放行未清理的私有 `manifest.json` `appid` 或真实 `mp-weixin.appid`、绕过 `core/http` 的 `uni.request` 或违背仓内 `mugsun-app-vapor-redlines` 红线的改动 → **阻塞**。
+   - **`mugsun-app` 与原生 SDK 门禁**：审查 `mugsun-app` 改动须核验 `npm run check:all` 全绿（含蒸汽红线与全量单测）；严禁放行未清理的私有 `manifest.json` `appid` 或真实 `mp-weixin.appid`、绕过 `core/http` 的 `uni.request` 或违背仓内 `mugsun-app-vapor-redlines` 红线的改动；审查 `mugsun-uniappx-sdk` 严禁仅靠 `VIRTUAL_UTS` 假桩自测或 Playground `placeholder preserves Run All` 放水，未实现原生能力须诚实返回 `UNSUPPORTED` 或提供真原生编译/实机验证 → **阻塞**。
 4. **UI 改动**：须有四状态截图或实跑（空表单提交、英文、暗色、390px 宽）；只读代码不算通过，缺截图记**阻塞**。
 5. **敏感改动双审**：登录与验证码、认证鉴权、租户隔离、密钥与加密、新增依赖、公开 API、CI workflow 与门禁，须安全审查同过才可合。
 6. 汇总分级结论。

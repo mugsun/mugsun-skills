@@ -1,6 +1,6 @@
 ---
 name: mugsun-patrol
-description: 在 mugsun-boot 与 mugsun-pc 仓库执行确定性健康巡检并按 P0/P1/P2 优先级修复问题（确定性探针记分卡 + 独立双审验收 + 单调指标留优回退 + mugsun-debug/mugsun-tdd/mugsun-audit 闭环）。当用户说「巡检」「体检」「自己找问题」「自动清 P0」「看看项目还有什么问题」「更新巡检报告」「patrol」时使用。
+description: 在 mugsun 全系列仓库（默认快检 mugsun-boot 与 mugsun-pc，加 --all-repos 覆盖 mugsun-cloud/core/track/app/ui/sdk/start/docs）执行确定性健康巡检并按 P0/P1/P2 优先级修复问题（确定性探针记分卡 + 独立双审验收 + 单调指标留优回退 + mugsun-debug/mugsun-tdd/mugsun-audit 闭环）。当用户说「巡检」「体检」「自己找问题」「自动清 P0」「看看项目还有什么问题」「更新巡检报告」「patrol」时使用。
 ---
 
 # mugsun-patrol：主动体检雷达与自治修复闭环
@@ -20,7 +20,7 @@ description: 在 mugsun-boot 与 mugsun-pc 仓库执行确定性健康巡检并�
 
 ## 默认值
 
-- **范围**：覆盖 `mugsun-boot` 与 `mugsun-pc`。
+- **范围**：默认快检 `mugsun-boot` 与 `mugsun-pc`；加 `--all-repos` 覆盖全系列生态仓（含 `mugsun-cloud`、`mugsun-core`、`mugsun-track`、`mugsun-app`、`mugsun-uniappx-ui`、`mugsun-uniappx-sdk`、`mugsun-start`、`mugsun-docs`），不再排除 `mugsun-cloud`。
 - **报告位置**：工作区根目录 `PATROL_REPORT.md`（由脚本按自身位置自动推导父目录，或由环境变量 `MUGSUN_ROOT` / `REPORT_FILE` 指定；与 `mugsun-roadmap` 共用同一张 5 列表格与状态词：`待处理` / `进行中` / `已完成` / `已阻塞`）。
 - **状态保护**：重跑巡检脚本会**保留已记录的 `已完成`（含提交 SHA）与 `已阻塞`（含阻塞原因）行**，只刷新活跃探针结果，绝不覆盖擦除历史进度；每次运行的完整失败日志保存在 `$MUGSUN_ROOT/.patrol-logs/<时间戳>/` 供直接查阅。
 - **优先级分级**：
@@ -48,15 +48,15 @@ description: 在 mugsun-boot 与 mugsun-pc 仓库执行确定性健康巡检并�
 1. 运行巡检脚本（位于本技能目录 `scripts/run-patrol.sh`，可设 `MUGSUN_ROOT` 覆盖工作区根目录）：
    ```bash
    ./mugsun-patrol/scripts/run-patrol.sh
-   # 可选参数：--with-fast（加跑后端 -Pfast 单测）、--with-mutation（加跑 PITest+StrykerJS）、--offline（Maven 离线）、--no-fail（仅出报告返回 0）
+   # 可选参数：--all-repos（加跑全生态 8 仓门禁）、--with-fast（后端 -Pfast 单测）、--with-mutation（PITest+StrykerJS）、--offline（Maven 离线）、--no-fail（仅出报告返回 0）
    ```
 2. 脚本按顺序运行真实探针并保留日志：
    - **探针 1**：`mugsun-boot` 全 5 个模块（`core`/`ai`/`gis`/`track`/`server`）全部 `*GuardTest,*I18nBundleTest`（含 `PaginatePageSizeGuardTest`、`HighVolumeIndexGuardTest`、`ProdJacksonTestGuardTest`、`ProtectedTableGuardTest`、`TenantSurfaceGuardTest`）；
    - **探针 2**：`mugsun-boot-server` 契约清单测试 `DemoReadOnlyEndpointsTest`（带 `-am`，不吃旧 jar）；
-   - **探针 3**：仓内 CI 守卫脚本（`mugsun-boot/scripts/check-released-migrations.sh`、`scripts/ci/test_migration_guard.py`、`mugsun-pc/scripts/ci/check-offline-icons-vs-boot.sh`；若 `dist/assets` 存在则追加 `check-dist-no-eval.sh` 与 `check-dist-budget.sh`）；
+   - **探针 3**：必查 `mugsun-boot/scripts/check-released-migrations.sh`、`mugsun-boot/scripts/ci/test_migration_guard.py` 和 `mugsun-pc/scripts/ci/check-offline-icons-vs-boot.sh`。缺基线、脚本或 Python 3 时记录 `SKIPPED` 和原因，按 P0 未完成处理，汇总优先级为 `FAIL > SKIPPED > PASS`。仅有 `dist/assets` 时追加 `check-dist-no-eval.sh` 和仓内提供的 `check-dist-budget.sh`，不适用项记为 `N/A`；
    - **探针 4**：`mugsun-pc` 静态与单测三件套（`pnpm run typecheck`、`pnpm run lint`、`pnpm test` 含 `noUnscopedDeep.test.ts` 与 `btn-permission.test.ts`）；
    - **探针 5**：若前后端服务在线（默认 `:3006` + `:8080`，可用 `SMOKE_BASE_URL` / `BOOT_HEALTH_URL` 覆盖），执行 `pnpm test:smoke`（黄金冒烟）+ `e2e-smoke/interactive-smoke.spec.ts`（交互检索/表单校验/390px 窄屏与暗色零溢出）+ `PATROL_REPORT_ONLY=1 pnpm test:patrol`（全菜单无头爬虫）；
-   - **可选探针 6/7**：`--with-fast` 与 `--with-mutation`（后端 5 核心安全类 PITest 100% 硬门禁 + 前端 StrykerJS 90% 硬门禁）。
+   - **可选探针 6/7/8**：`--with-fast`、`--with-mutation`（后端 5 核心安全类 PITest 100% 硬门禁 + 前端 StrykerJS 90% 硬门禁）与 `--all-repos`（`mugsun-cloud` 域分库/dev 校验、`mugsun-core` 工作流、`mugsun-track` 类型与单测、`mugsun-app` `check:all`、`mugsun-uniappx-ui` `verify-all --ci`、`mugsun-uniappx-sdk` 校验套件、`mugsun-start` 打包校验、`mugsun-docs` 工作流与同步自测；严格 fail-closed，`FAIL > SKIPPED > PASS`）。
 3. 脚本更新 `$MUGSUN_ROOT/PATROL_REPORT.md`（保留已有 `已完成` / `已阻塞` 记录）；发现 P0/探针异常返回退出码 `2`，存在 P1 返回 `1`，全绿返回 `0`。
 4. 读出 `PATROL_REPORT.md` 与关键失败日志，向用户汇报真实结果。若用户仅要求巡检，到此结束。
 

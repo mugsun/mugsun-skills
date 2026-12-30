@@ -44,15 +44,19 @@ description: 修改或新增 mugsun 官网首页（index.md / demo.md）与文�
 
 ## 步骤
 
-0. 先跑漂移扫描：`python3 scripts/check-upstream-sync.py`（可加 `--json`），列出受影响的中英文页面、官网分区与截图 ID。
+0. 先用 `python3 scripts/check-upstream-sync.py --json --require-all` 扫描旧基线。按 `scripts/sync-baseline.json` 的 `repos` 全集，逐仓记录 `lastSyncedSha` 到当前 HEAD 的差异和待核准的完整 SHA，列出受影响的中英文页面、官网分区与截图 ID。缺仓、报告不全、`git.warnings` 或 `git.errors` 非空时先排查并重跑，跳过项不能视为已同步。
 1. 读改动对应的代码或提交，列出用户可见的变化。
 2. 在文档站源码里找到相关页面（中文页和英文页各一份），没有就按章节结构新建两份。
 3. 先改中文，再按中文改英文；两边的标题、小节、代码块、配置表与首页 YAML 列表长度一一对应。
 4. 每个配置项、类名、命令都回到代码里核对一遍名字和默认值。
 5. 如涉及界面或截图变更，按 `scripts/screenshots.manifest.json` 分类执行 `node scripts/capture-screenshots.mjs --only <ids>`（严禁覆盖 `SKIP_SIMULATED_ERROR` / `OTHER_REPO_IMAGE`），并逐张目视检查新截图无报错弹窗、加载圈、空数据或对比度问题。
-6. 本地检查：运行 `pnpm docs:build`、`python3 scripts/check-doc-width.py --all`、`python3 scripts/check-workflows.py`、`python3 scripts/check-vulns.py selftest`、`python3 scripts/check-vulns.py ignores`、`python3 scripts/check-changelog.py <base_sha>`、`python3 scripts/check-upstream-sync.py --strict`，确认零死链、零孤儿图、版本/数量一致。
-7. 全部核验通过后，运行 `python3 scripts/check-upstream-sync.py --update-baseline`，将 `scripts/sync-baseline.json` 与文档/截图改动一并按 Conventional Commits 提交（例如 `docs(boot): 补充数据权限配置说明`）。
-8. 普通推送到 main 后，用 `gh run list --commit <sha>` 确认 Docs CI、Security scan、Deploy docs 三项都绿。
+6. 验证内容与资产。运行 `pnpm docs:build`、`python3 scripts/check-doc-width.py --all`、`python3 scripts/check-workflows.py`、`python3 scripts/check-vulns.py selftest`、`python3 scripts/check-vulns.py ignores`、`python3 scripts/check-changelog.py <base_sha>`。重跑第 0 步，逐项检查报告中的版本、数量、首页双语和图片，确认无死链、孤儿图或缺失引用。旧基线仍会显示已核对的提交差异，不能只看退出码。
+7. 逐仓核准后，在候选基线之外保留「仓名 → 核准 SHA」全表（含无变化的仓）。确认第 6 步复查无警告、报告完整且各仓 HEAD 与核准 SHA 一致，才运行 `python3 scripts/check-upstream-sync.py --update-baseline`。它会写入所有可见仓的 HEAD，须逐仓复核 `scripts/sync-baseline.json` 的候选差异，禁止用更新结果替代核准记录。
+8. 单独执行 `python3 scripts/check-upstream-sync.py --strict --require-all --json` 检查候选基线。以下条件必须同时满足：
+   - 命令退出码为 0，JSON 可解析，`hasFailure` 和 `git.hasDrift` 均为 `false`。`git.warnings` 和 `git.missingRepos` 必须均为空数组 `[]`，如报告提供 `git.errors` 也必须为空数组。旧版脚本读取 HEAD 或 `git log` 失败时可能只给警告并返回 0。
+   - `git.repos` 按 `repo` 逐仓恰有一条报告，无遗漏、重复或额外仓。仓名集合、`git.headShas` 的键和候选基线的 `repos` 键都须与核准表完全一致。
+   - 每仓 `commits` 为 0，报告的 `head`、`git.headShas[仓名]`、报告和候选基线的 `lastSyncedSha` 均与该仓核准的完整 SHA 一致。缺字段、读取异常或 HEAD 前移均停止提交，回到第 0 步排查并重新核准。全部通过后才将基线与文档/截图改动一并按 Conventional Commits 提交（例如 `docs(boot): 补充数据权限配置说明`）。
+9. 普通推送到 main 后，用 `gh run list --commit <sha>` 确认 `Docs CI`（含 `main` 上的 `deploy` 作业）与 `Security scan` 均绿。
 
 ## 产出
 
