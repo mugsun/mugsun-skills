@@ -6,6 +6,8 @@
 
 ### 变更
 
+- 同步 `ms-ui` 版本基线至 `v1.1.3`，并在 `mugsun-ui` 补充 `revokeMsConsent()`
+  与 Android 16 真机安全区/手势避让说明。
 - 修复 `mugsun-db` 迁移转换与守卫说明：新增 `scripts/convert-new.py` 隔离转换
   单份未发布 PG 迁移（防覆写已发布 SQL，支持合理大小写与次版本），同步主库六
   目录与埋点库双目录、`ColumnCapacityGuardTest` 及 `--dry-run` 用法。

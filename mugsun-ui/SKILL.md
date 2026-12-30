@@ -79,7 +79,8 @@ ms-ui、Mugsun UI、mugsun-uniappx-ui、uni-app x 页面、蒸汽模式组件、
   - 页面骨架优先使用 `<ms-page auto-theme>`；页级 `<ms-popup>` / `<ms-modal>` / `<ms-drawer>` / `<ms-feedback-host>` 放在 `#overlay` 插槽内，避免被 `<scroll-view>` 裁切或随多态切换销毁。
   - 嵌套 `<ms-popup>` 的全宽面板（如底部选择、操作表）传 `:body-padding="false"` 消除双层留白，严禁用负 margin 抵消父容器 padding。
 - **隐私与性能**：
-  - 涉及应用商店上架隐私合同时，启动先传 `setupMsUI({ consentGranted: false })`，待用户同意隐私弹窗后调用 `grantMsConsent()` 再触发系统信息与性能档位探测。
+  - 涉及应用商店上架隐私合同时，启动先传 `setupMsUI({ consentGranted: false })`，待用户同意隐私弹窗后调用 `grantMsConsent()` 再触发系统信息与性能档位探测；用户撤回隐私协议时调用 `revokeMsConsent()`（`v1.1.3`）停用主题系统监听。
+  - `v1.1.3` 真机加固：Android 16 蒸汽模式禁止给动态 `:style` 传裸对象外缺兜底或高频取消原生动画；底部弹层/选择器/键盘与聊天底栏已内置手势避让，`ms-page` 与 `ms-footer-bar` 自动去重底部安全区，避免重复叠加。
   - 需要多端参考组件 API 时，先读本地 `uni_modules/ms-ui/llms-index.json`（或在线 [uniappx/llms.txt](https://mugsun.com/uniappx/llms.txt)）按需查单个组件，严禁凭记忆猜属性名与事件名。
 
 ## 不适用于
