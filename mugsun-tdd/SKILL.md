@@ -30,6 +30,10 @@ description: 在 mugsun 各仓库强制执行红-绿-重构 TDD 与完成前新�
   - `auth/`、`websocket/`、`tenant/`、`oauth/`、`security/` 测试严禁裸 `new ObjectMapper()` / `JsonMapper.builder()`，必用 `TestJson.prodObjectMapper()` 且过 `ProdJacksonTestGuardTest`；雪花 ID 同时覆盖小 `Long` 与超 $2^{53}$ 大 `Long`。
   - 期望值来自业务契约，禁调用被测生产代码自算期望值。
 - **停手重来红旗**：以「改动太小/手工点过/一会儿补测试」跳过红灯；新测试首跑即绿；删弱断言凑绿；mock 被测对象自身；跨容器/数据库/路由/并发问题只用纯 mock 自证而不跑真链路。
+- **Harness Engineering 与 Playwright 反脆弱铁律**：
+  - **每修一次真实运行态 Bug，必焊一条永久防复发守卫或 Playwright 用例**（AST/契约正则/单根路由页/无障碍 axe/表单布局断言），把经验沉淀进仓库确定性门禁，而非只留在对话里；
+  - **跨端契约以真实后端为唯一真值**：禁止按前端想象自编断言（如 `persistKey` 必须匹配后端正则、响应体字段须与 OpenAPI / Java DTO 一致）；
+  - **Playwright 抗脆弱规范**：优先 `getByRole` / `getByLabel` / Web-First 自动重试断言，禁止 `waitForTimeout` 硬等；用 API（`request` fixture）造测试数据并复用登录态（`storageState`），严禁用 Mock 冒充全栈 E2E。
 - **高危变异与永续守卫**：
   - `mugsun-boot` 5 个核心安全类（`WsTicketService`、`WsHandshakeInterceptor`、`TenantPackageModules`、`JdbcUrlValidator`、`RequestBodyCacheFilter`）在 `-Pmutation` 焊死 100% 变异与测试强度；`mugsun-pc` `error.ts`/`lang.ts` 在 `stryker.config.json` 焊死 `break: 90`（注意 `readFileSync` 正则测试可能与插桩冲突，须实跑核验）。
   - 架构/DB/前端守卫交 CI 自动挡：迁移与分页过 `SqlReservedWordGuardTest`、`SingleBaselineMigrationGuardTest`、`HighVolumeIndexGuardTest`、`PaginatePageSizeGuardTest`（规则见 `mugsun-db`）；多构造器 Bean 过 `SpringComponentConstructorGuardTest`（见 `mugsun-design`）；前端过 `noUnscopedDeep.test.ts`、`btn-permission.test.ts`、`check:dist-eval`、`check:dist-budget`。

@@ -26,6 +26,10 @@ BOOT_HEALTH_URL="${BOOT_HEALTH_URL:-http://localhost:8080/actuator/health}"
 WITH_MUTATION=0
 WITH_FAST=0
 WITH_ALL_REPOS=0
+WITH_UI_CHECK=0
+WITH_PRUNING=0
+WITH_AUDIT=0
+REQUIRE_LIVE=0
 OFFLINE=0
 NO_FAIL=0
 
@@ -33,6 +37,10 @@ usage() {
   cat <<'EOF'
 用法: run-patrol.sh [选项]
   --all-repos      追加全生态多仓门禁（cloud/core/track/app/ui/sdk/start/docs，严格 fail-closed）
+  --with-ui-check  加跑 mugsun-pc 全 4 组合真浏览器 UI 自检（pnpm test:ui-check）
+  --with-pruning   加跑 mugsun-pc 三矩阵可选模块裁剪真构建门禁（check-module-pruning.sh）
+  --with-audit     前后端在线时加跑全路由交互验收（playwright.audit.config.ts）
+  --require-live   强制要求 :3006 与 :8080 在线，不可达时按 P0 FAIL 阻断（禁降级 SKIPPED）
   --with-fast      加跑 mugsun-boot 全仓 -Pfast 并行单测
   --with-mutation  加跑默认 PITest（5 个核心安全类）+ StrykerJS 变异探针
   --offline        Maven 传 -o 离线模式（确认本地 ~/.m2 齐全时提速）
@@ -45,6 +53,10 @@ EOF
 for arg in "$@"; do
   case "$arg" in
     --all-repos) WITH_ALL_REPOS=1 ;;
+    --with-ui-check) WITH_UI_CHECK=1 ;;
+    --with-pruning) WITH_PRUNING=1 ;;
+    --with-audit) WITH_AUDIT=1 ;;
+    --require-live) REQUIRE_LIVE=1 ;;
     --with-mutation) WITH_MUTATION=1 ;;
     --with-fast) WITH_FAST=1 ;;
     --offline) OFFLINE=1 ;;
@@ -178,6 +190,41 @@ else
   skip_ci_check "test_migration_guard.py 缺少 python3"
 fi
 BOOT_DIR="$BOOT_DIR" BOOT_REF='' run_ci_check "$PC_DIR" scripts/ci/check-offline-icons-vs-boot.sh
+if [ -f "$PC_DIR/scripts/gate/check-wild-buttons-ast.mjs" ]; then
+  run_ci_check "$PC_DIR" scripts/gate/check-wild-buttons-ast.mjs node
+fi
+if [ -f "$PC_DIR/scripts/gate/check-cross-stack-cdc.mjs" ]; then
+  echo "=== scripts/gate/check-cross-stack-cdc.mjs ===" >>"$CI_SCRIPTS_LOG"
+  if curl -fsS --max-time 3 "$BOOT_HEALTH_URL" >/dev/null 2>&1; then
+    if (cd "$PC_DIR" && node scripts/gate/check-cross-stack-cdc.mjs --boot "$BOOT_DIR") >>"$CI_SCRIPTS_LOG" 2>&1; then
+      echo "[PASS] scripts/gate/check-cross-stack-cdc.mjs" >>"$CI_SCRIPTS_LOG"
+    else
+      echo "[FAIL] scripts/gate/check-cross-stack-cdc.mjs" >>"$CI_SCRIPTS_LOG"
+      CI_SCRIPTS_STATUS="FAIL"
+    fi
+  else
+    if (cd "$PC_DIR" && node scripts/gate/check-cross-stack-cdc.mjs --boot "$BOOT_DIR" --skip-openapi) >>"$CI_SCRIPTS_LOG" 2>&1; then
+      echo "[PASS] scripts/gate/check-cross-stack-cdc.mjs (offline)" >>"$CI_SCRIPTS_LOG"
+    else
+      echo "[FAIL] scripts/gate/check-cross-stack-cdc.mjs (offline)" >>"$CI_SCRIPTS_LOG"
+      CI_SCRIPTS_STATUS="FAIL"
+    fi
+  fi
+fi
+if [ -f "$PC_DIR/scripts/gate/run-security-scans.mjs" ]; then
+  echo "=== scripts/gate/run-security-scans.mjs (SAST) ===" >>"$CI_SCRIPTS_LOG"
+  SAST_OUT="$(cd "$PC_DIR" && node scripts/gate/run-security-scans.mjs --boot "$BOOT_DIR" 2>&1 || true)"
+  printf '%s\n' "$SAST_OUT" >>"$CI_SCRIPTS_LOG"
+  if printf '%s' "$SAST_OUT" | grep -q 'sast_err=0' && printf '%s' "$SAST_OUT" | grep -q 'canary=true'; then
+    echo "[PASS] scripts/gate/run-security-scans.mjs (SAST sast_err=0)" >>"$CI_SCRIPTS_LOG"
+  else
+    echo "[FAIL] scripts/gate/run-security-scans.mjs (SAST error or canary failed)" >>"$CI_SCRIPTS_LOG"
+    CI_SCRIPTS_STATUS="FAIL"
+  fi
+fi
+if [ "$WITH_PRUNING" -eq 1 ]; then
+  run_ci_check "$PC_DIR" scripts/ci/check-module-pruning.sh bash
+fi
 if [ -d "$PC_DIR/dist/assets" ]; then
   run_ci_check "$PC_DIR" scripts/ci/check-dist-no-eval.sh bash
   if [ -f "$PC_DIR/scripts/ci/check-dist-budget.sh" ]; then
@@ -209,13 +256,15 @@ if ! (cd "$PC_DIR" && pnpm test >"$PC_UNIT_LOG" 2>&1); then
   PC_UNIT_STATUS="FAIL"
 fi
 
-# 5. 在线真链路：黄金冒烟 + 全菜单无头爬虫
+# 5. 在线真链路：黄金冒烟 + 交互冒烟 + 全菜单无头爬虫（可选 --with-audit / --require-live）
 PC_SMOKE_STATUS="SKIPPED"
 PC_SMOKE_LOG="$LOG_DIR/05a-pc-smoke.log"
 PC_PATROL_STATUS="SKIPPED"
 PC_PATROL_NOTE="前后端服务未同时在线（$SMOKE_BASE_URL / ${BOOT_HEALTH_URL}），跳过在线探测"
 PC_PATROL_JSON="$LOG_DIR/menu-patrol.json"
 PC_PATROL_LOG="$LOG_DIR/05b-pc-menu-patrol.log"
+PC_AUDIT_STATUS="SKIPPED"
+PC_AUDIT_LOG="$LOG_DIR/05c-pc-e2e-audit.log"
 
 if curl -fsS --max-time 3 "$SMOKE_BASE_URL" >/dev/null 2>&1 && curl -fsS --max-time 3 "$BOOT_HEALTH_URL" >/dev/null 2>&1; then
   echo "[patrol] 5/6 运行黄金冒烟与全菜单无头爬虫（前后端在线）..."
@@ -228,6 +277,11 @@ if curl -fsS --max-time 3 "$SMOKE_BASE_URL" >/dev/null 2>&1 && curl -fsS --max-t
       PC_SMOKE_STATUS="FAIL"
     fi
   fi
+  if [ -f "$PC_DIR/e2e-smoke/bigtech-features-smoke.spec.ts" ]; then
+    if ! (cd "$PC_DIR" && SMOKE_BASE_URL="$SMOKE_BASE_URL" pnpm exec playwright test -c playwright.smoke.config.ts e2e-smoke/bigtech-features-smoke.spec.ts >>"$PC_SMOKE_LOG" 2>&1); then
+      PC_SMOKE_STATUS="FAIL"
+    fi
+  fi
   if (cd "$PC_DIR" && SMOKE_BASE_URL="$SMOKE_BASE_URL" PATROL_REPORT_ONLY=1 PATROL_REPORT_FILE="$PC_PATROL_JSON" pnpm run test:patrol >"$PC_PATROL_LOG" 2>&1) && [ -f "$PC_PATROL_JSON" ]; then
     PC_PATROL_STATUS="DONE"
     PC_PATROL_NOTE="已完成全菜单无头巡检"
@@ -235,8 +289,33 @@ if curl -fsS --max-time 3 "$SMOKE_BASE_URL" >/dev/null 2>&1 && curl -fsS --max-t
     PC_PATROL_STATUS="ERROR"
     PC_PATROL_NOTE="全菜单巡检脚本执行异常或登录/菜单接口失败"
   fi
+  if [ "$WITH_AUDIT" -eq 1 ] && [ -f "$PC_DIR/playwright.audit.config.ts" ]; then
+    echo "[patrol] 5c 运行全路由真实交互验收（e2e-audit）..."
+    PC_AUDIT_STATUS="PASS"
+    if ! (cd "$PC_DIR" && SMOKE_BASE_URL="$SMOKE_BASE_URL" pnpm exec playwright test -c playwright.audit.config.ts >"$PC_AUDIT_LOG" 2>&1); then
+      PC_AUDIT_STATUS="FAIL"
+    fi
+  fi
+elif [ "$REQUIRE_LIVE" -eq 1 ]; then
+  echo "[patrol] 5/6 FAIL (--require-live): $SMOKE_BASE_URL 或 $BOOT_HEALTH_URL 不可达"
+  PC_SMOKE_STATUS="FAIL"
+  printf 'ERROR: --require-live 要求前后端同时在线，但 %s 或 %s 不可达\n' "$SMOKE_BASE_URL" "$BOOT_HEALTH_URL" >"$PC_SMOKE_LOG"
+  PC_PATROL_STATUS="ERROR"
+  PC_PATROL_NOTE="--require-live 启用但前后端未在线，拒绝降级跳过"
+  printf 'ERROR: --require-live 要求前后端同时在线\n' >"$PC_PATROL_LOG"
 else
   echo "[patrol] 5/6 跳过在线冒烟与菜单爬虫（$SMOKE_BASE_URL 或 $BOOT_HEALTH_URL 不可达）"
+fi
+
+# 5d. 可选：--with-ui-check 真浏览器全 4 组合 UI 自检（独立于后端，对应 CI 必过检查 UI self-check）
+PC_UI_CHECK_STATUS="SKIPPED"
+PC_UI_CHECK_LOG="$LOG_DIR/05d-pc-ui-check.log"
+if [ "$WITH_UI_CHECK" -eq 1 ]; then
+  echo "[patrol] 5d 运行全 4 组合真浏览器 UI 自检（pnpm test:ui-check）..."
+  PC_UI_CHECK_STATUS="PASS"
+  if ! (cd "$PC_DIR" && pnpm run test:ui-check >"$PC_UI_CHECK_LOG" 2>&1); then
+    PC_UI_CHECK_STATUS="FAIL"
+  fi
 fi
 
 # 6. 可选探针：--with-fast 与 --with-mutation
@@ -322,6 +401,8 @@ node - "$REPORT_FILE" "$NOW" "$LOG_DIR" "$NO_FAIL" \
   "$PC_UNIT_STATUS" "$PC_UNIT_LOG" \
   "$PC_SMOKE_STATUS" "$PC_SMOKE_LOG" \
   "$PC_PATROL_STATUS" "$PC_PATROL_NOTE" "$PC_PATROL_JSON" "$PC_PATROL_LOG" \
+  "$PC_UI_CHECK_STATUS" "$PC_UI_CHECK_LOG" \
+  "$PC_AUDIT_STATUS" "$PC_AUDIT_LOG" \
   "$BOOT_FAST_STATUS" "$BOOT_FAST_LOG" \
   "$MUT_BOOT_STATUS" "$MUT_BOOT_LOG" \
   "$MUT_PC_STATUS" "$MUT_PC_LOG" \
@@ -338,6 +419,8 @@ const [
   pcUnitStatus, pcUnitLog,
   pcSmokeStatus, pcSmokeLog,
   pcPatrolStatus, pcPatrolNote, pcPatrolJson, pcPatrolLog,
+  pcUiCheckStatus, pcUiCheckLog,
+  pcAuditStatus, pcAuditLog,
   bootFastStatus, bootFastLog,
   mutBootStatus, mutBootLog,
   mutPcStatus, mutPcLog,
@@ -434,7 +517,13 @@ if (ecoReposStatus === 'FAIL') {
   addItem('P0', `[eco] 全生态多仓门禁未完成，${ecoSkipNote}`, `日志: ${ecoReposLog}`)
 }
 if (pcSmokeStatus === 'FAIL') {
-  addItem('P0', `[pc] 黄金冒烟失败（test:smoke）：${extractTailMatching(pcSmokeLog, /Error:|Expected:|Received:|✘|failed/i)}`, `日志: ${pcSmokeLog}`)
+  addItem('P0', `[pc] 黄金/交互/特性冒烟失败（test:smoke）：${extractTailMatching(pcSmokeLog, /Error:|Expected:|Received:|✘|failed/i)}`, `日志: ${pcSmokeLog}`)
+}
+if (pcUiCheckStatus === 'FAIL') {
+  addItem('P0', `[pc] 真浏览器 UI 自检失败（test:ui-check）：${extractTailMatching(pcUiCheckLog, /Error:|Expected:|Received:|✘|failed/i)}`, `日志: ${pcUiCheckLog}`)
+}
+if (pcAuditStatus === 'FAIL') {
+  addItem('P1', `[pc] 全路由交互验收失败（e2e-audit）：${extractTailMatching(pcAuditLog, /Error:|Expected:|Received:|✘|failed/i)}`, `日志: ${pcAuditLog}`)
 }
 if (bootFastStatus === 'FAIL') {
   addItem('P1', `[boot] -Pfast 单测存在失败：${extractJunitFailure(bootFastLog)}`, `日志: ${bootFastLog}`)
@@ -551,8 +640,10 @@ const md = `# mugsun 健康巡检报告（PATROL_REPORT）
 | 前端 TypeScript（\`pnpm typecheck\`） | ${pcTypeStatus} | ${pcTypeStatus === 'PASS' ? '0 类型错误' : '存在 TS 错误'} | \`${path.basename(pcTypeLog)}\` |
 | 前端 ESLint（\`pnpm lint\`） | ${pcLintStatus} | ${pcLintStatus === 'PASS' ? '0 报错' : '存在 lint 错误'} | \`${path.basename(pcLintLog)}\` |
 | 前端单测（\`pnpm test\`） | ${pcUnitStatus} | ${pcUnitStatus === 'PASS' ? '全部通过' : '存在单测失败'} | \`${path.basename(pcUnitLog)}\` |
-| 黄金链路冒烟（\`pnpm test:smoke\`） | ${pcSmokeStatus} | ${pcSmokeStatus === 'PASS' ? '全链路 0 报错' : pcSmokeStatus} | \`${path.basename(pcSmokeLog)}\` |
+| 黄金/交互/特性冒烟（\`pnpm test:smoke\`） | ${pcSmokeStatus} | ${pcSmokeStatus === 'PASS' ? '全链路 0 报错' : pcSmokeStatus} | \`${path.basename(pcSmokeLog)}\` |
 | 前端全菜单无头爬虫（\`pnpm test:patrol\`） | ${pcPatrolStatus} | ${patrolSummaryLine} | \`${path.basename(pcPatrolLog)}\` |
+| 真浏览器四组合 UI 自检（\`--with-ui-check\`） | ${pcUiCheckStatus} | ${pcUiCheckStatus === 'SKIPPED' ? '未启用（加 --with-ui-check 开启）' : pcUiCheckStatus === 'PASS' ? '中/英 × 亮/暗 0 违例' : '存在失败，见队列'} | \`${path.basename(pcUiCheckLog)}\` |
+| 全路由真实交互验收（\`--with-audit\`） | ${pcAuditStatus} | ${pcAuditStatus === 'SKIPPED' ? '未启用（加 --with-audit 开启）' : pcAuditStatus === 'PASS' ? '全组交互通过' : '存在失败，见队列'} | \`${path.basename(pcAuditLog)}\` |
 | 后端全量快速单测（\`--with-fast\`） | ${bootFastStatus} | ${bootFastStatus === 'SKIPPED' ? '未启用' : bootFastStatus} | \`${path.basename(bootFastLog)}\` |
 | 后端核心安全类 PITest（\`--with-mutation\`） | ${mutBootStatus} | ${mutBootSummary} | \`${path.basename(mutBootLog)}\` |
 | 前端核心工具 StrykerJS（\`--with-mutation\`） | ${mutPcStatus} | ${mutPcSummary} | \`${path.basename(mutPcLog)}\` |

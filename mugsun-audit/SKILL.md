@@ -50,6 +50,10 @@ description: 审查 mugsun 各仓库的代码改动，按阻塞 / 建议 / 可�
      - 手势组件绑了 `@touchstart`/`@touchmove`/`@touchend` 却漏 `@touchcancel` 复位、复用带 `g`/`y` 标志 `RegExp` 未重置 `lastIndex = 0`、无 `rowKey` 列表勾选以渲染索引作键、调试存储面板未脱敏敏感键 → **阻塞**；
      - 蒸汽模式 `.uvue` 必查：动态 `:style` 严禁产 `undefined`/`null`（恒返 `{}`）、Android 脚本直写 `transform` 禁叠 CSS `transition-property: transform`（防原生析构 SIGSEGV）、`==` 仅限判空不混比数字/字符串键名（防 `0 == ''`）→ **阻塞**；
      - **同类全仓横扫（Sweep All Siblings）**：审出 1 处系统性缺陷（如 `:style` `undefined`、缺 `@touchcancel`、缺 `seq` 锁），必须要求全仓检索同类一并清零并焊成契约测试，拒绝点状补丁 → **建议**（涉及崩溃/安全记**阻塞**）。
+   - **`mugsun-pc` 运行态与工程棘轮门禁（生成者 / 独立验收者分离）**：
+     - Mock 截图不得冒充全栈验收：涉及接口字段、持久化键（如 `persistKey`/`tableKey` 须对齐后端 `TableColumnController.TABLE_KEY` 正则，严禁冒号）、路由页面（`ComponentLoader` 挂载的路由 SFC 严禁多根 Fragment 丢失 `.art-page-view`）、弹窗脏守卫或暗色/双语样式的改动，必须核验 `pnpm test:ui-check` + 真后端 `smoke`/`interactive`/`bigtech`/`menu-patrol` 实跑全绿 → 缺失记**阻塞**；
+     - 前端工程棘轮：`src/views/**` 与 `modules/**` 零硬编码 `#hex`、核心层 `AnyKeyword = 0` 且全仓不破棘轮上限、`check:wild-buttons` / `check:cdc` / `check:module-pruning` / `check:security`（SAST `sast_err=0`）全绿 → 违背记**阻塞**；
+     - 严禁绕过 GitHub 分支保护的必需检查（如 `UI self-check`）直接强推 `main` → 记**阻塞**。
    - **`mugsun-app` 与原生 SDK 门禁**：审查 `mugsun-app` 改动须核验 `npm run check:all` 全绿（含蒸汽红线与全量单测）；严禁放行未清理的私有 `manifest.json` `appid` 或真实 `mp-weixin.appid`、绕过 `core/http` 的 `uni.request` 或违背仓内 `mugsun-app-vapor-redlines` 红线的改动；审查 `mugsun-uniappx-sdk` 严禁仅靠 `VIRTUAL_UTS` 假桩自测或 Playground `placeholder preserves Run All` 放水，未实现原生能力须诚实返回 `UNSUPPORTED` 或提供真原生编译/实机验证 → **阻塞**。
 4. **UI 改动**：须有四状态截图或实跑（空表单提交、英文、暗色含浮层对比度 `>= 4.5:1`、窄屏 **`354px`** Android DPI 实宽 + 底部手势避让）；移动端改动还须覆盖真机/模拟器「进页 → 交互 → 离页卸载」全生命周期与 `logcat`/`hilog` 零崩溃；只读代码不算通过，缺实证记**阻塞**。
 5. **敏感改动双审**：登录与验证码、认证鉴权、租户隔离、密钥与加密、新增依赖、公开 API、CI workflow 与门禁，须安全审查同过才可合。

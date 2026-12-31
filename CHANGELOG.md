@@ -6,6 +6,12 @@
 
 ### 变更
 
+- 升级 `mugsun-patrol`、`mugsun-audit`、`mugsun-tdd` 与 `mugsun-spec`：
+  - `run-patrol.sh` 探针 3 自动接入 `check-wild-buttons-ast`、跨栈 CDC 与
+    SAST，新增 `--with-ui-check`、`--with-pruning`、`--with-audit` 及
+    `--require-live`（fail-closed 禁降级跳过）；
+  - 下沉生成者/独立验收者分离、单根路由页、`tableKey` 后端正则、零硬编码
+    HEX 与 Playwright 反脆弱/小批量切片纪律。
 - 复盘 Android 16 真机 P0 崩溃与 49 项回归契约，升级四套核心技能：
   - `mugsun-ui`：纠正 `==` 适用边界（禁混比键名/序号），补齐 `:style` 恒返
     `{}`、Android 禁脚本 `transform` 叠 CSS 过渡、`@touchcancel` 必配对、
