@@ -1,0 +1,77 @@
+# Mugsun Skills
+
+> MIT. Nineteen skills and nine local MCP tools for Mugsun development.
+> Read the target checkout's instructions before editing its code.
+
+## Start here
+
+- [Agent guide](./AGENTS.md) gives the full workflow and ownership rules.
+- [Server](./mcp/mugsun-mcp-server.mjs) runs with Node 22.15+ over stdio.
+- [Recipes](./mcp/recipes.mjs) describe eight layouts and their review gates.
+- [Local runbook](./mcp/boot-playbook.mjs) returns instructions without starting services.
+
+Run `node mcp/mugsun-mcp-server.mjs` here. Send newline-delimited JSON-RPC.
+Replace /work with the absolute, user-selected workspace containing the three
+checkouts. For each call parse the JSON string in result.content[0].text.
+
+```jsonl
+{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"mugsun_inspect_workspace","arguments":{"workspaceRoot":"/work"}}}
+{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"mugsun_boot_playbook","arguments":{"workspaceRoot":"/work","route":"/system/purchase-order"}}}
+```
+
+Resolve blockers before running anything. Use the returned cwd and command
+for each prerequisite and step. Check Java 25, Maven, Node 22+, pnpm and
+local Docker. Keep credentials private. The mugsun-boot preflight prefers
+`bash scripts/ai-stack-status.sh --json` and falls back to inline port probes.
+Default listeners start in order from PostgreSQL 5432 and Redis 6379 to
+Boot 8080, PC 3006 and App H5 5173. Wait for each health check.
+For custom host ports add `"ports":{"pc":13006,"app":15173}` to playbook
+arguments. Use distinct integers from 1 to 65535 across postgres, redis,
+boot, pc and app. The plan also probes the custom listeners directly.
+Use the App's dev:h5 or dev script. Run smokeChecks against local test data.
+Always follow stop in reverse service order using only the recorded handles.
+The temporary containers discard this run's data on shutdown.
+
+## Choose a recipe and inspect contracts
+
+- Call mugsun_list_recipes then mugsun_get_recipe with an id such as
+  crud-standard, dashboard-cockpit or mobile-workorder.
+- mugsun_inspect_boot_contracts takes bootDir for Flyway, menu IDs and i18n.
+- mugsun_inspect_pc_catalog takes pcDir for semantic tokens, icons and locales.
+- mugsun_inspect_ui_component takes uiDir and query for exact ms-ui contracts.
+- Preview mugsun_scaffold_feature with the following arguments.
+
+```json
+{"name":"purchase-order","recipe":"crud-standard","targets":["boot","pc","mobile"],"outDir":"/work","dryRun":true}
+```
+
+Review the file map, tenant rules, permissions, locales and six migration
+dialects. For authorized writes only, omit dryRun and set apply to true.
+Finish recipe-specific behavior and register routes in the owning checkout.
+
+## Craft and verify
+
+- Follow uiCraft and visualVerify from the recipe. PC uses ArtSearchBar,
+  ArtTable and a focused editor with semantic Element Plus and Art tokens.
+- App uses ms-ui tokens and Apple HIG spacing. Verify app-hero-card,
+  app-metric-strip, app-filter-bar and app-section-card locally. Keep
+  44px tap targets, safe areas and scalable labels.
+- Run mugsun_check_file per filePath with lint or doctor. Run local AST and
+  compiler gates. In mugsun-boot run mvn -B -pl mugsun-boot-server -am test.
+- In mugsun-pc run `pnpm run typecheck`, `pnpm run check:wild-buttons` and
+  the playbook's visualChecks. Pass the actual PC path as `route` without
+  query or fragment. The default example for a declared `verify:visual`
+  with `scripts/ai-visual-verify.mjs` uses
+  `pnpm run verify:visual --route /system/purchase-order --base-url http://127.0.0.1:3006`.
+  The base URL follows `ports.pc`. If unavailable, use the declared
+  `pnpm run test:ui-check`. Run `pnpm run test:smoke` for the live stack.
+- In mugsun-app run node uni_modules/ms-ui/scripts/ms-ui-doctor.mjs . --strict
+  and local verify_vapor and check_page_contract when available.
+- Capture default, loading, empty, error and dark narrow views at 390px
+  and 354px. Check zh/en, contrast, focus, overflow and keyboard overlap.
+  Fix, rerun and recapture. Report skipped gates separately from passes.
+
+## Repository checks
+
+Run python3 scripts/validate_skills.py, python3 -m unittest discover -s tests
+and node --test from mugsun-skills. Keep 9 stack and 10 engineering skills.

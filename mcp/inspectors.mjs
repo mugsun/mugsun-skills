@@ -4,6 +4,7 @@ import { stripComments } from './checker.mjs'
 
 const repositories = ['boot', 'cloud', 'core', 'pc', 'app', 'uniappx-ui', 'uniappx-sdk',
   'track', 'docs', 'skills'].map(name => 'mugsun-' + name)
+export const isCheckout = dir => repositories.includes(basename(dir))
 
 function optional(read, fallback) {
   try {
@@ -58,7 +59,7 @@ function describeRepo(dir) {
 export function inspectWorkspace(workspaceRoot = '.') {
   const root = resolve(workspaceRoot)
   // A single checkout never requires walking outside the supplied root.
-  const dirs = repositories.includes(basename(root)) ? [root] : entries(root)
+  const dirs = isCheckout(root) ? [root] : entries(root)
     .filter(entry => entry.isDirectory() && repositories.includes(entry.name))
     .map(entry => join(root, entry.name))
   return { root, repos: dirs.filter(dir => statSync(dir, { throwIfNoEntry: false })?.isDirectory()).map(describeRepo) }

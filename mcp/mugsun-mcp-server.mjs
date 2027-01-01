@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 import { realpathSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { listRecipes, getRecipe, RECIPES } from './recipes.mjs'
+import { listRecipes, getRecipe, RECIPES, defaultVisualRoute, visualRoutePattern } from './recipes.mjs'
 import { inspectWorkspace, inspectBootContracts, inspectPcCatalog, inspectUiComponent } from './inspectors.mjs'
 import { scaffoldFeature } from './scaffolder.mjs'
 import { checkFile } from './checker.mjs'
+import { bootPlaybook, defaultPorts } from './boot-playbook.mjs'
 
 const string = description => ({ type: 'string', minLength: 1, description })
 const boolean = description => ({ type: 'boolean', description })
@@ -13,6 +14,12 @@ const choice = values => ({ type: 'string', enum: values })
 const object = (properties, required = []) => ({ type: 'object', properties, required, additionalProperties: false })
 const limit = integer(200, 'Maximum sample size per category. Exact UI contracts are always complete.')
 const recipe = choice(RECIPES.map(entry => entry.id))
+const route = {
+  ...string('PC page to verify. Supply a literal path starting with / without query, fragment or encoding.'),
+  default: defaultVisualRoute, pattern: visualRoutePattern.source
+}
+const ports = object(Object.fromEntries(Object.entries(defaultPorts).map(([name, value]) =>
+  [name, integer(65535, 'Distinct ' + name + ' host port, defaults to ' + value)])))
 const bootDir = string('Path to mugsun-boot')
 const pcDir = string('Path to mugsun-pc')
 const field = object({
@@ -52,7 +59,10 @@ const registrations = [
   ['check_file', 'Check a single source file with built-in rules and optional local tools.',
     object({ filePath: string('Source file path'), timeoutMs: integer(30000, 'Per-tool timeout in milliseconds'),
       external: boolean('Enable local executables, default true'), doctor: boolean('Run the available ms-ui doctor'),
-      lint: boolean('Run local PC linters') }, ['filePath']), a => checkFile(a.filePath, a)]
+      lint: boolean('Run local PC linters') }, ['filePath']), a => checkFile(a.filePath, a)],
+  ['boot_playbook', 'Plan local PostgreSQL, Redis, Boot, PC and App H5 startup, health, smoke and teardown. Does not execute commands.',
+    object({ workspaceRoot: string('Parent of the checkouts or a single checkout, defaults to cwd'), ports, route }),
+    a => bootPlaybook(a.workspaceRoot, a.ports, a.route)]
 ]
 export const TOOLS = registrations.map(([name, description, inputSchema]) => ({ name: 'mugsun_' + name, description, inputSchema }))
 
@@ -70,6 +80,7 @@ function accepts(schema, value) {
       return Array.isArray(value) && value.length >= schema.minItems && value.every(item => accepts(schema.items, item))
         && (!schema.uniqueItems || new Set(value).size === value.length)
     case 'string': return typeof value === 'string' && value.trim().length >= schema.minLength
+      && (!schema.pattern || new RegExp(schema.pattern).test(value))
     default: return typeof value === schema.type
   }
 }

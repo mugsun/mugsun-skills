@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
+import { createServer } from 'node:http'
 import fs from 'node:fs'
 import { syncBuiltinESMExports } from 'node:module'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
@@ -114,7 +115,7 @@ test('MCP handshake, notifications, schemas, registration and JSON-RPC errors', 
   assert.deepEqual(init.result.serverInfo, { name: 'mugsun-mcp', version: '3.0.0' })
   assert.deepEqual(ping.result, {})
   assert.deepEqual(list.result.tools, TOOLS)
-  assert.equal(new Set(TOOLS.map(t => t.name)).size, 8)
+  assert.equal(new Set(TOOLS.map(t => t.name)).size, 9)
   for (const { name, inputSchema, description } of TOOLS) {
     assert.match(name, /^mugsun_/)
     assert.ok(description)
@@ -173,20 +174,47 @@ test('all eight recipes provide complete integration and theme constraints', () 
     assert.ok(r.title && r.enTitle && r.summary && r.stack.length && r.guardrails.length && r.layoutAnatomy.length)
     assert.ok(Object.keys(r.fileMap).length)
     assert.deepEqual(Object.keys(r.states), ['loading', 'empty', 'error', 'dark', 'mobile390'])
+    const { uiCraft, visualVerify } = r
+    assert.deepEqual(Object.keys(uiCraft.states), ['default', 'loading', 'empty', 'error', 'darkNarrow'])
+    const nonempty = value => typeof value === 'string' && value.trim().length > 0
+    assert.ok([uiCraft.target, uiCraft.hierarchy, uiCraft.interaction, uiCraft.theme,
+      ...Object.values(uiCraft.states), visualVerify.appliesTo].every(nonempty))
+    assert.match(uiCraft.states.darkNarrow, /390px.*354px/)
+    assert.ok(uiCraft.layoutBlocks.length && uiCraft.layoutBlocks.every(nonempty))
+    assert.deepEqual(uiCraft.tokens, r.designTokenConstraints.tokens)
+    assert.ok(uiCraft.tokens.length >= 3 && uiCraft.tokens.every(t => /^var\(--(?:el|art|ms)-[\w-]+\)$/.test(t)))
+    assert.ok(visualVerify.loop.length >= 4 && visualVerify.loop.every(nonempty))
+    assert.ok(visualVerify.commands.length && visualVerify.commands.every(c =>
+      c.cwd === (r.fileMap.mobile ? 'mugsun-app' : 'mugsun-pc') && nonempty(c.command)))
+    assert.deepEqual(visualVerify.widths, [390, 354])
+    if (r.fileMap.mobile) {
+      for (const block of ['app-hero-card', 'app-metric-strip', 'app-filter-bar', 'app-section-card']) {
+        assert.ok(uiCraft.layoutBlocks.includes(block))
+      }
+      assert.ok(visualVerify.commands.some(c => c.command === 'node uni_modules/ms-ui/scripts/ms-ui-doctor.mjs . --strict'))
+    } else {
+      const primary = visualVerify.commands.find(c => c.script === 'verify:visual')
+      assert.equal(primary.command, 'pnpm run verify:visual --route /system/purchase-order --base-url http://127.0.0.1:3006')
+      assert.match(primary.when, /scripts\/ai-visual-verify\.mjs/)
+      assert.ok(visualVerify.commands.some(c => c.cwd === 'mugsun-pc' && c.command === 'pnpm run test:ui-check'))
+    }
     assert.deepEqual(Object.keys(r.permissionCodes.actions), ['create', 'edit', 'delete', 'query', 'export', 'submit'])
     assert.match(JSON.stringify(r.designTokenConstraints), /var\(--(?:el|ms|art)-/)
     assert.doesNotMatch(JSON.stringify(r), /#[a-f0-9]{3,8}\b/i)
   }
 })
 
-test('all eight tools work over real newline stdio with live repository fixtures', t => {
+test('all nine tools work over real newline stdio with live repository fixtures', t => {
   const { workspaceRoot, bootDir, pcDir, mobileDir } = fixtures(t)
-  const [workspace, list, recipe, boot, pc, ui, preview, checked] = rpc(
+  const [workspace, list, recipe, boot, pc, ui, preview, checked, playbook] = rpc(
     call('inspect_workspace', { workspaceRoot }), call('list_recipes'), call('get_recipe', { id: 'crud-standard' }),
     call('inspect_boot_contracts', { bootDir, query: 's1', limit: 1 }), call('inspect_pc_catalog', { pcDir, iconQuery: 'add' }),
     call('inspect_ui_component', { uiDir: mobileDir, query: 'ms-list-page', limit: 1 }),
-    call('scaffold_feature', { ...spec, bootDir }), call('check_file', { filePath: join(pcDir, 'src/api/s1.ts') })
+    call('scaffold_feature', { ...spec, bootDir }), call('check_file', { filePath: join(pcDir, 'src/api/s1.ts') }),
+    call('boot_playbook', { workspaceRoot })
   ).map(data)
+  assert.equal(playbook.ready, false)
+  assert.ok(playbook.blockers.length)
   assert.equal(workspace.repos.length, 3)
   assert.equal(workspace.repos.find(r => r.name === 'mugsun-boot').version, 'v2')
   assert.deepEqual(workspace.repos.find(r => r.name === 'mugsun-pc').generators, ['pnpm run gen:api'])
@@ -213,6 +241,215 @@ test('all eight tools work over real newline stdio with live repository fixtures
   assert.deepEqual(ui.mpUsingComponents.sort(), ['ms-empty', 'ms-item', 'ms-list', 'ms-row'])
   assert.equal(preview.migrationVersion, 13)
   assert.ok(preview.dryRun && checked.ok)
+})
+
+test('boot plan is deterministic, read-only and gates launches on local readiness', t => {
+  const workspaceRoot = join(sandbox(t), 'two words', 'mugsun-workspace')
+  const boot = join(workspaceRoot, 'mugsun-boot')
+  const pc = join(workspaceRoot, 'mugsun-pc')
+  const app = join(workspaceRoot, 'mugsun-app')
+  put(boot, 'pom.xml', '<project/>')
+  put(boot, 'mugsun-boot-server/pom.xml', '<project/>')
+  put(pc, 'package.json', { scripts: { dev: 's1', 'test:smoke': 's2' } })
+  put(app, 'package.json', { scripts: { dev: 's3', 'dev:h5': 's4-private' } })
+  const plan = () => data(handleRequest(call('boot_playbook', { workspaceRoot })))
+  const run = plan()
+  assert.deepEqual(plan(), run)
+  assert.equal(run.ready, true)
+  assert.deepEqual(run.blockers, [])
+  assert.deepEqual(run.ports, { postgres: 5432, redis: 6379, boot: 8080, pc: 3006, app: 5173 })
+  const services = run.steps.filter(s => s.health)
+  assert.deepEqual(services.map(s => s.id), ['postgres', 'redis', 'boot', 'pc', 'app'])
+  assert.deepEqual(services.map(s => s.cwd), [workspaceRoot, workspaceRoot, boot, pc, app])
+  assert.deepEqual(run.stop.map(s => s.id), services.map(s => s.id).reverse())
+  for (const item of [...run.prerequisites, ...run.steps, ...run.smokeChecks, ...run.stop]) {
+    assert.ok(item.command && item.cwd && !item.command.includes(workspaceRoot))
+    if (item.health) assert.ok(item.health.command && item.health.cwd && item.health.timeoutSeconds > 0)
+  }
+  assert.match(services[2].command, /mugsun-boot-server .*spring-boot:run/)
+  assert.match(services[3].command, /--port 3006/)
+  assert.match(services[4].command, /dev:h5 .*--port 5173/)
+  assert.ok(run.smokeChecks.some(s => s.cwd === pc && s.command === 'pnpm run test:smoke'))
+  assert.ok(run.unavailableChecks.some(s => s.includes('mugsun-app')))
+  for (const item of [...run.prerequisites, ...run.steps, ...services.map(s => s.health), ...run.smokeChecks, ...run.stop]) {
+    assert.equal(spawnSync('sh', ['-n', '-c', item.command]).status, 0, item.command)
+  }
+  assert.ok(!JSON.stringify(run).includes('s4-private'))
+  assert.deepEqual(fs.readdirSync(app), ['package.json'])
+  put(app, 'package.json', { scripts: { dev: 's3' } })
+  assert.match(plan().steps.find(s => s.id === 'app').command, /run dev /)
+  put(app, 'package-lock.json', {})
+  put(app, 'uni_modules/ms-ui/scripts/ms-ui-doctor.mjs', '')
+  assert.equal(plan().steps.find(s => s.id === 'install-app').command, 'npm ci')
+  assert.match(plan().steps.find(s => s.id === 'app').command, /^npm run dev -- --host/)
+  assert.ok(plan().smokeChecks.some(s => s.id === 'app-doctor'))
+  const single = data(handleRequest(call('boot_playbook', { workspaceRoot: pc })))
+  assert.equal(single.ready, false)
+  assert.deepEqual(single.missing, ['mugsun-boot', 'mugsun-app'])
+  assert.equal(handleRequest(call('boot_playbook', { apply: true })).error.code, -32602)
+})
+
+function bootFixture(t) {
+  const workspaceRoot = sandbox(t)
+  const boot = join(workspaceRoot, 'mugsun-boot')
+  const pc = join(workspaceRoot, 'mugsun-pc')
+  const app = join(workspaceRoot, 'mugsun-app')
+  put(boot, 'pom.xml', '<project/>')
+  put(boot, 'mugsun-boot-server/pom.xml', '<project/>')
+  put(pc, 'package.json', { scripts: { dev: 's1', 'test:ui-check': 's2', 'verify:visual': 's3' } })
+  put(app, 'package.json', { scripts: { 'dev:h5': 's4' } })
+  const plan = (ports = {}, route) => data(handleRequest(call('boot_playbook', {
+    workspaceRoot, ports, ...(route === undefined ? {} : { route })
+  })))
+  return { workspaceRoot, boot, pc, app, plan }
+}
+
+test('single checkouts and missing siblings contain only local, addressable actions', t => {
+  const { boot, pc, app, workspaceRoot } = bootFixture(t)
+  for (const dir of [boot, pc, app, join(workspaceRoot, 'absent')]) {
+    const plan = data(handleRequest(call('boot_playbook', { workspaceRoot: dir })))
+    assert.equal(plan.ready, false)
+    assert.deepEqual(plan.missing, [boot, pc, app].filter(d => d !== dir).map(d => basename(d)))
+    for (const action of [...plan.steps, ...plan.stop, ...plan.smokeChecks, ...plan.visualChecks]) {
+      assert.equal(action.cwd, dir)
+      assert.ok(action.command)
+    }
+    assert.deepEqual(plan.stop.map(s => s.id), dir === boot ? ['boot', 'redis', 'postgres']
+      : dir === pc ? ['pc'] : dir === app ? ['app'] : [])
+  }
+  rmSync(app, { recursive: true })
+  const partial = data(handleRequest(call('boot_playbook', { workspaceRoot })))
+  assert.deepEqual(partial.missing, ['mugsun-app'])
+  assert.ok(!partial.steps.some(s => s.id === 'app'))
+})
+
+test('preflight and visual verification discover local scripts without executing or following links', t => {
+  const { plan, boot, pc } = bootFixture(t)
+  const preflight = run => run.prerequisites.find(s => s.id === 'preflight')
+  assert.match(preflight(plan()).command, /node:net/)
+  assert.equal(plan().visualChecks[0].command, 'pnpm run test:ui-check')
+  const status = put(boot, 'scripts/ai-stack-status.sh', 'exit 1')
+  const visual = put(pc, 'scripts/ai-visual-verify.mjs', 'throw Error()')
+  const run = plan()
+  assert.equal(preflight(run).cwd, boot)
+  assert.match(preflight(run).command, /scripts\/ai-stack-status\.sh --json$/)
+  assert.equal(run.visualChecks[0].command, 'pnpm run verify:visual --route /system/purchase-order --base-url http://127.0.0.1:3006')
+  assert.equal(run.visualChecks[0].cwd, pc)
+  assert.deepEqual(plan(), run)
+  const custom = plan({ boot: 18080 })
+  assert.match(preflight(custom).command, /ai-stack-status/)
+  assert.ok(custom.prerequisites.some(s => s.command.includes('18080')))
+  put(pc, 'package.json', { scripts: { dev: 's1', 'test:ui-check': 's2' } })
+  assert.equal(plan().visualChecks[0].command, 'pnpm run test:ui-check')
+  rmSync(status)
+  symlinkSync(visual, status)
+  assert.match(preflight(plan()).command, /node:net/)
+  rmSync(join(boot, 'scripts'), { recursive: true })
+  symlinkSync(join(pc, 'scripts'), join(boot, 'scripts'), 'dir')
+  put(pc, 'scripts/ai-stack-status.sh', 'exit 1')
+  assert.match(preflight(plan()).command, /node:net/)
+})
+
+test('visual command passes the requested route and PC listener as separate arguments', t => {
+  const { plan, pc } = bootFixture(t)
+  const ports = { pc: 13006, boot: 18080 }
+  const route = '/system/s1-detail/item_2'
+  assert.equal(plan(ports, route).visualChecks[0].command, 'pnpm run test:ui-check')
+  put(pc, 'scripts/ai-visual-verify.mjs', '')
+  const run = plan(ports, route)
+  const [check] = run.visualChecks
+  assert.equal(run.route, route)
+  assert.equal(check.cwd, pc)
+  assert.equal(check.command, 'pnpm run verify:visual --route /system/s1-detail/item_2 --base-url http://127.0.0.1:13006')
+  const result = spawnSync('sh', ['-c', 'pnpm() { printf "%s\\n" "$@"; }\n' + check.command], {
+    cwd: check.cwd, encoding: 'utf8'
+  })
+  assert.equal(result.status, 0)
+  assert.deepEqual(result.stdout.trim().split('\n'), [
+    'run', 'verify:visual', '--route', route, '--base-url', 'http://127.0.0.1:13006'
+  ])
+  assert.equal(plan().route, '/system/purchase-order')
+  assert.equal(plan({}, '/').visualChecks[0].command, 'pnpm run verify:visual --route / --base-url http://127.0.0.1:3006')
+})
+
+test('invalid PC routes fail before discovery, including on a workspace without a verifier', t => {
+  const workspaceRoot = sandbox(t)
+  for (const route of [null, 1, [], {}, '', 's1', '//s1', '/a//b', '/./a', '/..', '/a/../b',
+    '/%2e%2e/b', '/a%2fb', '/a\\b', '/a?b', '/a#b', '/a b', ' /a', '/a ', '/a\t', '/a\n',
+    '/a\r', '/a\0', '/a\u007f', '/a\u00a0', '/a\u2028', '/a;b', '/a|b', '/a&b', '/$(s1)', "/a'b"]) {
+    const reply = handleRequest(call('boot_playbook', { workspaceRoot, route }))
+    assert.equal(reply.error?.code, -32602, JSON.stringify(route))
+  }
+})
+
+test('port overrides are isolated, validated and preserve internal data service ports', t => {
+  const { plan, workspaceRoot } = bootFixture(t)
+  const ports = { postgres: 15432, redis: 16379, boot: 18080, pc: 13006, app: 15173 }
+  const run = plan(ports)
+  assert.equal(run.ready, true)
+  assert.deepEqual(run.ports, ports)
+  const service = id => run.steps.find(s => s.id === id)
+  for (const [id, port] of Object.entries(ports)) {
+    assert.ok(run.prerequisites.find(s => s.id === 'preflight').command.includes(String(port)))
+    if (['boot', 'pc', 'app'].includes(id)) {
+      assert.ok(service(id).command.includes(String(port)))
+      assert.ok(service(id).health.command.includes(':' + port + '/'))
+    }
+  }
+  assert.match(service('postgres').command, /:15432:5432 /)
+  assert.match(service('redis').command, /:16379:6379 /)
+  assert.match(service('boot').command, /:15432\/mugsun .*REDIS_PORT=16379 /)
+  assert.match(run.smokeChecks.find(s => s.id === 'actuator').command, /:18080\/actuator/)
+  assert.equal(plan({ pc: 65535 }).ports.boot, 8080)
+  assert.equal(plan().ports.pc, 3006)
+  for (const invalid of [null, [], { boot: 'v1' }, { boot: 0 }, { pc: -1 }, { app: 65536 },
+    { pc: 1.5 }, { other: 1234 }, { pc: 8080 }, { postgres: 1234, app: 1234 }]) {
+    assert.equal(handleRequest(call('boot_playbook', { workspaceRoot, ports: invalid })).error.code, -32602)
+  }
+})
+
+test('generated readiness probes reject redirects, misleading HTML and unhealthy responses', async t => {
+  const { workspaceRoot } = bootFixture(t)
+  const plan = data(handleRequest(call('boot_playbook', { workspaceRoot })))
+  const health = id => plan.steps.find(step => step.id === id)?.health ?? plan.smokeChecks.find(s => s.id === id)
+  let response
+  const mock = createServer((_, res) => {
+    res.writeHead(response.status, { 'content-type': response.type, location: '/' })
+    res.end(response.body)
+  })
+  mock.listen(0, '127.0.0.1')
+  await once(mock, 'listening')
+  t.after(() => mock.close())
+  async function check(id, status, type, body) {
+    response = { status, type, body }
+    const { command, endpoint } = health(id)
+    const local = 'http://127.0.0.1:' + mock.address().port + '/'
+    const child = spawn('sh', ['-c', command.replace(endpoint, local)], { cwd: workspaceRoot })
+    const [code] = await once(child, 'close')
+    return code
+  }
+  assert.equal(await check('boot', 200, 'application/json', '{"paths":{}}'), 0)
+  assert.equal(await check('boot', 200, 'text/html', '<html></html>'), 1)
+  assert.equal(await check('pc', 302, 'text/html', ''), 1)
+  assert.equal(await check('app', 503, 'text/html', ''), 1)
+  assert.equal(await check('app', 200, 'text/html', '<html></html>'), 0)
+  assert.equal(await check('actuator', 403, 'application/json', '{}'), health('actuator').skipExitCode)
+  assert.equal(await check('actuator', 200, 'application/json', '{"status":"DOWN"}'), 1)
+  assert.equal(await check('actuator', 200, 'application/json', '{"status":"UP"}'), 0)
+  assert.equal(await check('openapi', 200, 'application/json', '{"paths":{}}'), 1)
+})
+
+test('boot inspection rejects malformed or linked manifests and missing scripts', t => {
+  const workspaceRoot = sandbox(t)
+  const manifest = put(workspaceRoot, 'mugsun-app/package.json', '{')
+  const plan = () => data(handleRequest(call('boot_playbook', { workspaceRoot })))
+  assert.match(plan().blockers.join(' '), /mugsun-app/)
+  rmSync(manifest)
+  symlinkSync(put(workspaceRoot, 'other.json', { scripts: { dev: 's1' } }), manifest)
+  assert.match(plan().blockers.join(' '), /mugsun-app/)
+  rmSync(manifest)
+  put(workspaceRoot, 'mugsun-app/package.json', { scripts: { start: 's1' } })
+  assert.match(plan().blockers.join(' '), /dev:h5/)
 })
 
 test('inspectors handle single roots, fallback T versions, map icons and cheap fuzzy UI discovery', t => {

@@ -6,7 +6,12 @@
 
 ### 新增
 
-- Harness v3.0 统一 MCP 服务提供 8 个工具和 8 个配方。
+- Harness v3.0 统一 MCP 服务提供 9 个工具和 8 个配方。
+- `mugsun_boot_playbook` 返回本地全栈启动、健康检查、冒烟测试与停机清单。
+- 启动清单支持自定义端口，自动识别 Boot 状态脚本和 PC 的 `verify:visual`。
+- PC 视觉检查命令带上必需的 `--route` 和与 PC 端口一致的 `--base-url`。
+- 全部配方新增 `uiCraft` 五态布局约定和 `visualVerify` 视觉复查步骤。
+- 新增 AI 助手入口 `AGENTS.md`、`llms.txt` 和中英文快速指令。
 - Golden Path 脚手架支持预览、生成和逐文件检查 Boot、PC 与移动端代码。
 - PostToolUse 编辑后即时检查。安装时可选 `--with-mcp`、`--with-hooks`。
 - SQL 改为词法与语句解析，支持 `--check-file`、方言选择和 JSON 诊断。

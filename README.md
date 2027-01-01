@@ -79,9 +79,19 @@ project="/path/to/your-project"
 - 复制安装更新时重跑原命令。使用 `--symlink` 时保留源码目录，更新源码即可。重装会替换同名技能，请先备份本地修改。
 - `--clean` 删除所选的已安装技能，遇到软链接只移除链接。先用 `--dry-run` 检查目标，确认后去掉该选项执行。
 
+## 给 AI 助手的 30 秒指令
+
+> 先读 [AGENTS.md](./AGENTS.md) 和 [llms.txt](./llms.txt)。用 Node 22.15+
+> 启动 `node mcp/mugsun-mcp-server.mjs`，把三仓所在目录的绝对路径作为
+> `workspaceRoot` 传给 `mugsun_inspect_workspace` 和 `mugsun_boot_playbook`。
+> 解决阻塞项后按清单预检端口，依次启动 PostgreSQL、Redis、Boot、PC 和 App H5。
+> 核对契约，选配方并预览脚手架。按 `uiCraft` 实现五态，逐文件检查并执行
+> `visualVerify`。把实际页面路径作为 `route` 传给启动清单，按 `visualChecks` 验证 PC 页面。
+> 提交截图和实测结果，最后按清单仅停止本次启动的服务。
+
 ## Harness v3.0
 
-[统一 MCP 服务](./mcp/mugsun-mcp-server.mjs) 通过 stdio 提供 8 个工具。使用 Node.js 22，在仓库根目录启动 `node mcp/mugsun-mcp-server.mjs`。Golden Path 工作流如下。
+[统一 MCP 服务](./mcp/mugsun-mcp-server.mjs) 通过 stdio 提供 9 个工具。启动清单只返回 JSON，执行命令由调用方控制。
 
 1. 用 `mugsun_inspect_workspace` 确认项目，再用 `mugsun_list_recipes`、`mugsun_get_recipe` 从 [8 个配方](./mcp/recipes.mjs) 中选取场景。
 2. 按需用 `mugsun_inspect_boot_contracts`、`mugsun_inspect_pc_catalog`、`mugsun_inspect_ui_component` 核对迁移版本、图标和组件契约。

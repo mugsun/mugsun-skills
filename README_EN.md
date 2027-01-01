@@ -79,9 +79,21 @@ The examples below link the stack group for Claude Code, copy one skill for two 
 - Rerun the copy command to update. With `--symlink`, keep the checkout in place and update the source. Back up local edits before replacing an installed skill.
 - `--clean` removes selected installations. For a symlink it removes only the link. Preview with `--dry-run` and remove that flag once you have checked the destinations.
 
+## 30-second instructions for AI assistants
+
+> Read [AGENTS.md](./AGENTS.md) and [llms.txt](./llms.txt). Start
+> `node mcp/mugsun-mcp-server.mjs` with Node 22.15+. Pass the absolute parent
+> of the three checkouts as `workspaceRoot` to `mugsun_inspect_workspace` and
+> `mugsun_boot_playbook`. Resolve blockers, check ports, then start PostgreSQL, Redis,
+> Boot, PC and App H5 in order, waiting for each health check. Inspect the
+> contracts, pick a recipe and preview the scaffold. Build all five `uiCraft`
+> states, check each file and run `visualVerify`. For PC, pass the changed
+> path as `route` and run the playbook's `visualChecks`. Report screenshots
+> and test results. Stop only the services started by this run.
+
 ## Harness v3.0
 
-The [unified MCP server](./mcp/mugsun-mcp-server.mjs) exposes eight tools over stdio. Start it with `node mcp/mugsun-mcp-server.mjs` from this checkout using Node.js 22. Follow the Golden Path for a new feature.
+The [unified MCP server](./mcp/mugsun-mcp-server.mjs) exposes nine tools over stdio. The playbook returns JSON and leaves command execution to the caller.
 
 1. Discover projects with `mugsun_inspect_workspace`. Use `mugsun_list_recipes` and `mugsun_get_recipe` to choose from [eight recipes](./mcp/recipes.mjs).
 2. Check migration versions, icons and component contracts with `mugsun_inspect_boot_contracts`, `mugsun_inspect_pc_catalog` and `mugsun_inspect_ui_component` as needed.

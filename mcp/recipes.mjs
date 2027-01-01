@@ -10,20 +10,91 @@ const crud = {
 const desktop = ['Vue 3', 'Element Plus', 'Art', 'Spring Boot', 'MyBatis-Flex', 'Flyway']
 const actions = { create: 'save', edit: 'save', delete: 'remove', query: 'list', export: 'export', submit: 'save' }
 
+export const defaultVisualRoute = '/system/purchase-order'
+// A literal shell argument. No URL decoding, dot segments or shell metacharacters.
+export const visualRoutePattern = /^\/(?:[A-Za-z0-9_-]+(?:[./][A-Za-z0-9_-]+)*\/?)?$/
+
+export function pcVisualGatesFor(route, pcPort) {
+  if (typeof route !== 'string' || !visualRoutePattern.test(route)) throw new TypeError('Invalid PC route')
+  if (!Number.isInteger(pcPort) || pcPort < 1 || pcPort > 65535) throw new TypeError('Invalid PC port')
+  return [
+    {
+      script: 'verify:visual', file: 'scripts/ai-visual-verify.mjs',
+      command: 'pnpm run verify:visual --route ' + route + ' --base-url http://127.0.0.1:' + pcPort,
+      when: 'Use when package.json defines verify:visual and scripts/ai-visual-verify.mjs is present. Substitute the changed route and PC port.'
+    },
+    {
+      script: 'test:ui-check', command: 'pnpm run test:ui-check',
+      when: 'Use only if the preferred verifier is unavailable and package.json defines test:ui-check.'
+    }
+  ]
+}
+
+export const pcVisualGates = pcVisualGatesFor(defaultVisualRoute, 3006)
+
+function craftContract(fileMap, layout, tokens, summary, states) {
+  const mobile = Boolean(fileMap.mobile)
+  const consumerOnly = Boolean(fileMap.cloud)
+  const cwd = mobile ? 'mugsun-app' : 'mugsun-pc'
+  const commands = mobile
+    ? [{ command: 'node uni_modules/ms-ui/scripts/ms-ui-doctor.mjs . --strict' }]
+    : [{ command: 'pnpm run typecheck' }, { command: 'pnpm run check:wild-buttons' }, ...pcVisualGates]
+  const layoutBlocks = mobile
+    ? ['app-hero-card', 'app-metric-strip', 'app-filter-bar', 'app-section-card']
+    : consumerOnly ? ['Request summary', 'Result list', 'Retry panel'] : layout.flatMap(row => row.components)
+  return {
+    uiCraft: {
+      target: consumerOnly ? 'PC consumer only, when changed. Never scaffold a UI for the RPC itself.' : cwd,
+      layoutBlocks,
+      hierarchy: mobile
+        ? 'Apple HIG: one hero action, compact metrics, scoped filters and grouped inset sections. Check app wrappers before use.'
+        : 'Lead with the current task and one primary action. Align labels and numeric columns. Keep secondary actions quiet.',
+      interaction: mobile
+        ? 'Use 44px minimum targets, scalable text and one safe-area inset. Keep footer actions above the keyboard.'
+        : 'Preserve keyboard order and visible focus. Return focus to the trigger on close. Contain scrolling inside wide tables.',
+      tokens: [...tokens],
+      theme: 'Resolve surface, text, border and accent from the local theme. Check contrast in both themes. Pair color with text.',
+      states: {
+        default: consumerOnly ? 'Display a successful response in the consuming view' : summary,
+        loading: consumerOnly ? 'Keep the result frame stable while waiting' : states.loading,
+        empty: consumerOnly ? 'Explain an empty result and offer a new query' : states.empty,
+        error: consumerOnly ? 'Show a safe error and retry only idempotent requests' : states.error,
+        darkNarrow: states.dark + '. ' + states.mobile390 + '. Check dark mode at 390px and 354px without page overflow.'
+      }
+    },
+    visualVerify: {
+      appliesTo: consumerOnly ? 'Changed PC consumer only' : cwd,
+      commands: commands.map(entry => ({ cwd, ...entry })),
+      widths: [390, 354],
+      loop: [
+        'Run applicable commands from their checkouts. Respect each when condition. Report failures separately from missing tools.',
+        mobile
+          ? 'Open the changed H5 route from mugsun_boot_playbook. Check large text, safe areas and keyboard on a device too.'
+          : 'Inspect the changed route at 1440x900 in zh-light, en-light, zh-dark and en-dark. Submit an empty form where applicable.',
+        'Capture default, loading, empty and error. Repeat in dark mode at 390px and 354px with long labels.',
+        'Inspect screenshots for clipping, contrast, alignment, overflow and covered actions. Exercise retry and focus recovery.',
+        'Fix the source, rerun commands and recapture failed cases. Attach evidence by route, state, theme and width or flag what remains unverified.'
+      ]
+    }
+  }
+}
+
 function recipe(id, title, enTitle, summary, regions, states, guardrails, fileMap = crud,
   stack = desktop, overrides = {}) {
-  const mobile = Boolean(fileMap.mobile)
+  const layoutAnatomy = Object.entries(regions).map(([region, components]) => ({ region, components }))
+  const statesByName = { loading: states[0], empty: states[1], error: states[2], dark: states[3], mobile390: states[4] }
+  const tokens = fileMap.mobile
+    ? ['var(--ms-color-primary)', 'var(--ms-color-bg)', 'var(--ms-color-text)']
+    : ['var(--el-bg-color)', 'var(--el-text-color-primary)', 'var(--el-border-color-light)',
+      'var(--el-color-primary)', 'var(--art-main-bg-color)']
   return {
-    id, title, enTitle, summary, stack,
-    layoutAnatomy: Object.entries(regions).map(([region, components]) => ({ region, components })),
+    id, title, enTitle, summary, stack, layoutAnatomy,
     designTokenConstraints: {
-      tokens: mobile
-        ? ['var(--ms-color-primary)', 'var(--ms-color-bg)', 'var(--ms-color-text)']
-        : ['var(--el-bg-color)', 'var(--el-text-color-primary)', 'var(--el-border-color-light)',
-          'var(--el-color-primary)', 'var(--art-main-bg-color)'],
+      tokens,
       policy: 'Use semantic theme variables only. Verify both themes, contrast and keyboard focus. No literal colors.'
     },
-    states: { loading: states[0], empty: states[1], error: states[2], dark: states[3], mobile390: states[4] },
+    states: statesByName,
+    ...craftContract(fileMap, layoutAnatomy, tokens, summary, statesByName),
     permissionCodes: { pattern: '{domain}:{kebab}:{action}', actions: { ...actions, ...overrides } },
     guardrails, fileMap
   }

@@ -44,6 +44,114 @@ def call_tools(case, cwd, calls):
 
 
 class ServerTests(unittest.TestCase):
+    def test_only_selected_checkout_is_planned_even_with_siblings(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            boot, pc, app = dirs = [root / ("mugsun-" + key) for key in ("boot", "pc", "app")]
+            (boot / "mugsun-boot-server").mkdir(parents=True)
+            (boot / "pom.xml").write_text("<project/>")
+            (boot / "mugsun-boot-server/pom.xml").write_text("<project/>")
+            for directory in (pc, app):
+                directory.mkdir()
+                (directory / "package.json").write_text('{"scripts":{"dev":"s1"}}')
+            calls = [("boot_playbook", {"workspaceRoot": str(d)}) for d in dirs]
+            _, plans = call_tools(self, root, calls)
+            for directory, plan in zip(dirs, plans):
+                with self.subTest(checkout=directory.name):
+                    self.assertFalse(plan["ready"])
+                    self.assertEqual(plan["missing"], [d.name for d in dirs if d != directory])
+                    self.assertTrue(plan["blockers"])
+                    self.assertTrue(plan["steps"])
+                    for step in plan["steps"] + plan["stop"] + plan["smokeChecks"]:
+                        self.assertEqual(step["cwd"], str(directory))
+                        self.assertTrue(step["command"])
+            pc.rename(root / "absent")
+            _, (partial,) = call_tools(self, root, [("boot_playbook", {})])
+            self.assertEqual(partial["missing"], ["mugsun-pc"])
+            self.assertFalse(partial["ready"])
+            self.assertFalse(partial["visualChecks"])
+
+    def test_custom_ports_and_optional_commands_over_stdio(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            boot, pc = root / "mugsun-boot", root / "mugsun-pc"
+            (boot / "scripts").mkdir(parents=True)
+            (boot / "scripts/ai-stack-status.sh").write_text("exit 1")
+            (pc / "scripts").mkdir(parents=True)
+            (pc / "scripts/ai-visual-verify.mjs").write_text("throw Error()")
+            (pc / "package.json").write_text('{"scripts":{"dev":"s1","verify:visual":"s2"}}')
+            tools, (custom, default) = call_tools(self, root, [
+                ("boot_playbook", {"ports": {"boot": 18080, "pc": 13006}, "route": "/system/s1"}),
+                ("boot_playbook", {}),
+            ])
+            schema = next(t for t in tools if t["name"] == "mugsun_boot_playbook")["inputSchema"]
+            route = schema["properties"]["route"]
+            self.assertNotIn("route", schema["required"])
+            self.assertEqual(route["type"], "string")
+            self.assertEqual(route["default"], "/system/purchase-order")
+            self.assertRegex("/system/s1", route["pattern"])
+            self.assertNotRegex("/../s1", route["pattern"])
+            ports = schema["properties"]["ports"]
+            self.assertFalse(ports["additionalProperties"])
+            self.assertEqual(set(ports["properties"]), {"boot", "pc", "app", "postgres", "redis"})
+            self.assertEqual(custom["ports"]["boot"], 18080)
+            self.assertEqual(custom["ports"]["app"], 5173)
+            self.assertEqual(default["ports"]["boot"], 8080)
+            probe = next(s for s in custom["prerequisites"] if s["id"] == "preflight")
+            self.assertEqual(probe["cwd"], str(boot))
+            self.assertIn("scripts/ai-stack-status.sh --json", probe["command"])
+            self.assertIn("--port 13006", next(s for s in custom["steps"] if s["id"] == "pc")["command"])
+            self.assertEqual(custom["visualChecks"][0]["command"],
+                             "pnpm run verify:visual --route /system/s1 --base-url http://127.0.0.1:13006")
+            self.assertEqual(default["visualChecks"][0]["command"],
+                             "pnpm run verify:visual --route /system/purchase-order --base-url http://127.0.0.1:3006")
+
+    def test_visual_route_rejection_and_legacy_fallback_over_stdio(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pc = Path(tmp).resolve() / "mugsun-pc"
+            pc.mkdir()
+            (pc / "package.json").write_text(json.dumps({
+                "scripts": {"dev": "s1", "verify:visual": "s2", "test:ui-check": "s3"}
+            }))
+            routes = ["s1", "//s1", "/a/../b", "/%2e%2e", "/a?b", "/a#b", "/a b", "/a\n", "/a\x00", "/a;b"]
+            requests = [json.dumps({
+                "jsonrpc": "2.0", "id": i, "method": "tools/call",
+                "params": {"name": "mugsun_boot_playbook", "arguments": {"route": route}},
+            }) for i, route in enumerate(routes, 1)]
+            result = subprocess.run(["node", SERVER], input="\n".join(requests) + "\n", cwd=pc,
+                                    text=True, capture_output=True, check=True, timeout=10)
+            replies = [json.loads(line) for line in result.stdout.splitlines()]
+            self.assertEqual([(r["id"], r["error"]["code"]) for r in replies],
+                             [(i, -32602) for i in range(1, len(routes) + 1)])
+            _, (legacy,) = call_tools(self, pc, [
+                ("boot_playbook", {"route": "/system/s1", "ports": {"pc": 13006}})
+            ])
+            self.assertEqual(legacy["visualChecks"][0]["command"], "pnpm run test:ui-check")
+
+    def test_every_recipe_carries_the_complete_visual_contract_over_stdio(self):
+        _, (summaries,) = call_tools(self, ROOT, [("list_recipes", {})])
+        self.assertEqual(len({r["id"] for r in summaries}), 8)
+        calls = [("get_recipe", {"id": r["id"]}) for r in summaries]
+        _, recipes = call_tools(self, ROOT, calls)
+        for recipe in recipes:
+            with self.subTest(recipe=recipe["id"]):
+                craft, visual = recipe["uiCraft"], recipe["visualVerify"]
+                self.assertEqual(set(craft["states"]), {"default", "loading", "empty", "error", "darkNarrow"})
+                self.assertTrue(all(v.strip() for v in craft["states"].values()))
+                for field in ("hierarchy", "target", "theme", "interaction", "layoutBlocks", "tokens"):
+                    self.assertTrue(craft[field])
+                self.assertEqual(craft["tokens"], recipe["designTokenConstraints"]["tokens"])
+                self.assertEqual(visual["widths"], [390, 354])
+                self.assertTrue(visual["appliesTo"])
+                self.assertTrue(all(step.strip() for step in visual["loop"]))
+                self.assertGreaterEqual(len(visual["loop"]), 4)
+                mobile = "mobile" in recipe["fileMap"]
+                target = "mugsun-app" if mobile else "mugsun-pc"
+                self.assertTrue(all(c["cwd"] == target for c in visual["commands"]))
+                expected = ("node uni_modules/ms-ui/scripts/ms-ui-doctor.mjs . --strict" if mobile else
+                            "pnpm run verify:visual --route /system/purchase-order --base-url http://127.0.0.1:3006")
+                self.assertIn(expected, [c["command"] for c in visual["commands"]])
+
     def test_plugin_root_and_symlink_launch_from_other_cwd(self):
         config = json.loads((ROOT / ".mcp.json").read_text())["mcpServers"]["mugsun"]
         self.assertEqual(config["args"], ["${CLAUDE_PLUGIN_ROOT}/mcp/mugsun-mcp-server.mjs"])
@@ -57,6 +165,7 @@ class ServerTests(unittest.TestCase):
                                             input='{"jsonrpc":"2.0","id":1,"method":"ping"}\n',
                                             text=True, timeout=10, check=True)
                     self.assertEqual(json.loads(result.stdout), {"jsonrpc": "2.0", "id": 1, "result": {}})
+
     def test_all_tools_over_stdio(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
@@ -65,12 +174,15 @@ class ServerTests(unittest.TestCase):
             migration.parent.mkdir(parents=True)
             migration.write_text("CREATE TABLE s1 (a INT);")
             (boot / "pom.xml").write_text("<project><version>v1</version></project>")
+            (boot / "mugsun-boot-server").mkdir()
+            (boot / "mugsun-boot-server/pom.xml").write_text("<project/>")
             (pc / "src/api").mkdir(parents=True)
-            (pc / "package.json").write_text('{"name":"mugsun-pc","version":"v1"}')
+            (pc / "package.json").write_text('{"name":"mugsun-pc","version":"v1","scripts":{"dev":"s1"}}')
             source = pc / "src/api/s1.ts"
             source.write_text("const s1: any = 1")
             ui = app / "uni_modules/ms-ui"
             ui.mkdir(parents=True)
+            (app / "package.json").write_text('{"scripts":{"dev:h5":"s2"}}')
             (ui / "llms-index.json").write_text('{"components":[{"name":"ms-list"}]}')
             (ui / "registry.json").write_text('{"items":[{"name":"ms-list","module":"ms-ui-list"}]}')
             calls = [
@@ -82,11 +194,22 @@ class ServerTests(unittest.TestCase):
                 ("inspect_ui_component", {"uiDir": str(app), "query": "ms-list"}),
                 ("scaffold_feature", {"name": "purchase-order", "bootDir": str(boot), "dryRun": True}),
                 ("check_file", {"filePath": str(source)}),
+                ("boot_playbook", {"workspaceRoot": str(root)}),
             ]
             tools, values = call_tools(self, root, calls)
             self.assertCountEqual([t["name"] for t in tools], ["mugsun_" + name for name, _ in calls])
             self.assertTrue(all(t["inputSchema"]["type"] == "object" for t in tools))
-            workspace, recipes, recipe, contracts, catalog, component, plan, report = values
+            workspace, recipes, recipe, contracts, catalog, component, plan, report, run = values
+            self.assertTrue(run["ready"])
+            services = [step for step in run["steps"] if "health" in step]
+            self.assertEqual([s["id"] for s in services], ["postgres", "redis", "boot", "pc", "app"])
+            self.assertEqual([s["id"] for s in run["stop"]], [s["id"] for s in reversed(services)])
+            self.assertIn("8080", services[2]["health"]["command"])
+            self.assertIn("3006", services[3]["health"]["command"])
+            self.assertIn("dev:h5", services[4]["command"])
+            self.assertEqual(len(recipe["uiCraft"]["states"]), 5)
+            self.assertIn("pnpm run test:ui-check", [c["command"] for c in recipe["visualVerify"]["commands"]])
+            self.assertEqual(plan["guidance"]["uiCraft"], recipe["uiCraft"])
             self.assertEqual(len(workspace["repos"]), 3)
             self.assertEqual(len(recipes), 8)
             self.assertEqual(recipe["id"], "crud-standard")
