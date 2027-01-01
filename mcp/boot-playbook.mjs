@@ -42,7 +42,8 @@ function preflight(root, boot, ports) {
 
 function client(dir, names, blockers) {
   let scripts
-  if (file(dir, 'package.json')) {
+  const hasPackage = file(dir, 'package.json')
+  if (hasPackage) {
     try {
       scripts = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8').replace(/^\uFEFF/, ''))?.scripts
     } catch {
@@ -51,12 +52,18 @@ function client(dir, names, blockers) {
   }
   const has = name => typeof scripts?.[name] === 'string' && scripts[name].trim().length > 0
   const script = names.find(has)
-  if (!script) blockers.push(basename(dir) + ' requires a package.json script: ' + names.join(' or '))
+  const vapor = !script && basename(dir) === 'mugsun-app' &&
+    (has('verify:native') || (file(dir, 'pages.json') && file(dir, 'manifest.json')))
+  if (!script && !vapor) {
+    const fallback = basename(dir) === 'mugsun-app' ? ', verify:native or both pages.json and manifest.json' : ''
+    blockers.push(basename(dir) + ' requires ' + names.join(' or ') + fallback)
+  }
   const frozen = file(dir, 'pnpm-lock.yaml')
   const npm = !frozen && file(dir, 'package-lock.json')
   const runner = npm ? 'npm' : 'pnpm'
   return {
-    install: npm ? 'npm ci' : 'pnpm install' + (frozen ? ' --frozen-lockfile' : ''),
+    install: hasPackage && (npm ? 'npm ci' : 'pnpm install' + (frozen ? ' --frozen-lockfile' : '')),
+    vapor,
     dev: script && runner + ' run ' + script + (npm ? ' --' : ''),
     smoke: has('test:smoke') && runner + ' run test:smoke',
     has,
@@ -75,8 +82,10 @@ function httpCheck(endpoint, predicate, optional = false) {
 }
 
 function web(id, cwd, client, port) {
-  const command = client.dev ? client.dev + ' --host ' + host + ' --port ' + port +
-    (id === 'pc' ? ' --strictPort' : '') : null
+  const command = client.vapor
+    ? 'test -f unpackage/dist/build/web/index.html && exec python3 -m http.server ' + port +
+      ' --bind ' + host + ' --directory unpackage/dist/build/web'
+    : client.dev + ' --host ' + host + ' --port ' + port + (id === 'pc' ? ' --strictPort' : '')
   const endpoint = url(port) + '/'
   return task(id, cwd, command, {
     processGroup: id.toUpperCase() + '_PGID',
@@ -138,7 +147,12 @@ export function bootPlaybook(workspaceRoot = '.', overrides = {}, route = defaul
     ...Object.entries(images).map(([id, image]) => task(id + '-image', root,
       'docker image inspect ' + image + ' >/dev/null 2>&1 || docker pull ' + image))
   ]
-  if (desktop.npm || mobile.npm) prerequisites.push(task('npm', root, 'npm --version'))
+  const nativeCheck = app && mobile.has('verify:native')
+  if (desktop.npm || mobile.npm || nativeCheck) prerequisites.push(task('npm', root, 'npm --version'))
+  if (mobile.vapor) {
+    prerequisites.push(task('hbuilderx', app, 'command -v cli', { requires: 'HBuilderX CLI on PATH' }),
+      task('python', app, 'python3 --version'))
+  }
 
   const openapi = url(ports.boot) + '/v3/api-docs'
   const actuator = url(ports.boot) + '/actuator/health'
@@ -146,7 +160,7 @@ export function bootPlaybook(workspaceRoot = '.', overrides = {}, route = defaul
   const steps = [
     buildable && task('build-boot', boot, 'mvn -B -pl mugsun-boot-server -am install -DskipTests'),
     desktop.dev && task('install-pc', pc, desktop.install),
-    mobile.dev && task('install-app', app, mobile.install),
+    (mobile.dev || mobile.vapor) && mobile.install && task('install-app', app, mobile.install),
     buildable && task('postgres', root, publish('postgres') +
       ' --env POSTGRES_DB=mugsun --env POSTGRES_USER=mugsun --env POSTGRES_PASSWORD ' + images.postgres, {
       captureStdout: 'POSTGRES_ID',
@@ -165,7 +179,11 @@ export function bootPlaybook(workspaceRoot = '.', overrides = {}, route = defaul
       health: { ...probe(boot, httpCheck(openapi, '(await r.json()).paths'), 180), endpoint: openapi }
     }),
     desktop.dev && web('pc', pc, desktop, ports.pc),
-    mobile.dev && web('app', app, mobile, ports.app)
+    mobile.vapor && task('app-publish', app, 'cli publish --platform h5 --project "$PWD"', {
+      interactiveAlternative: 'cli launch web --project "$PWD"',
+      expect: 'Wait for a successful HBuilderX Vapor Web build in unpackage/dist/build/web. Use launch web only for a separate IDE session.'
+    }),
+    (mobile.dev || mobile.vapor) && web('app', app, mobile, ports.app)
   ].filter(Boolean)
   const smokeChecks = buildable ? [
     task('openapi', boot, httpCheck(openapi, 'Object.keys((await r.json()).paths).length >= 100'), { endpoint: openapi }),
@@ -178,6 +196,8 @@ export function bootPlaybook(workspaceRoot = '.', overrides = {}, route = defaul
   const gate = pc && visualGates.find(g => desktop.has(g.script) && (!g.file || localScript(pc, g.file)))
   if (gate) visualChecks.push(task('pc-visual', pc, gate.command))
   else unavailableChecks.push('mugsun-pc has no available verify:visual or test:ui-check gate')
+  if (nativeCheck) visualChecks.push(task('app-native', app, 'npm run verify:native'))
+  else if (app) unavailableChecks.push('mugsun-app has no npm run verify:native script')
   if (desktop.smoke) smokeChecks.push(task('pc-smoke', pc, desktop.smoke))
   else unavailableChecks.push('mugsun-pc has no available test:smoke script')
   if (mobile.smoke) smokeChecks.push(task('app-smoke', app, mobile.smoke))
@@ -196,7 +216,7 @@ export function bootPlaybook(workspaceRoot = '.', overrides = {}, route = defaul
       'Before postgres, export POSTGRES_PASSWORD="$(node -p \'require("node:crypto").randomUUID()\')" in memory only. Never log it.',
       'Save captureStdout as a trimmed container ID. Start processGroup commands in isolated foreground groups, recording each positive PGID.',
       'Pass saved handles by environment. After each launch retry health until exit 0 within its deadline. Fail if the process exits.',
-      'Run smokeChecks and, for PC changes, visualChecks. Report unavailableChecks and skipExitCode results as skipped. Any other nonzero exit fails.',
+      'Run smokeChecks and the visualChecks for each changed client. Report unavailableChecks and skipExitCode results as skipped. Any other nonzero exit fails.',
       'In finally run stop in order for live handles owned by this run only, waiting for each exit. Unset POSTGRES_PASSWORD.',
       'Containers are disposable. Stopping them removes all local test data for this run.'
     ],

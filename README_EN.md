@@ -9,12 +9,12 @@
 
   <h1>mugsun-skills</h1>
 
-  <p><strong>v2.0.0 · 19 Agent Skills for the Mugsun stack and everyday engineering work.</strong></p>
+  <p><strong>20 Agent Skills · 10 MCP tools · Start with one sentence</strong></p>
 
   <p>
     <a href="https://github.com/mugsun/mugsun-skills/releases/latest"><img src="https://img.shields.io/github/v/release/mugsun/mugsun-skills?style=flat-square&color=1d84ff" alt="Release" /></a>
     <a href="https://github.com/mugsun/mugsun-skills/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/mugsun/mugsun-skills/ci.yml?branch=main&style=flat-square&label=CI" alt="CI" /></a>
-    <a href="https://agentskills.io"><img src="https://img.shields.io/badge/Agent%20Skills-19%20Skills-7C3AED?style=flat-square" alt="Agent Skills: 19 Skills" /></a>
+    <a href="https://agentskills.io"><img src="https://img.shields.io/badge/Agent%20Skills-20%20Skills-7C3AED?style=flat-square" alt="Agent Skills: 20 Skills" /></a>
     <a href="./LICENSE"><img src="https://img.shields.io/github/license/mugsun/mugsun-skills?style=flat-square&color=2ea44f" alt="License: MIT" /></a>
   </p>
 
@@ -29,11 +29,24 @@
   </p>
 </div>
 
+## Say what you want to build
+
+> Help me add purchase order approvals. Make them easy to use on my phone and in the admin panel.
+
+Select your project and say what you need. [mugsun-autopilot](./skills/mugsun-autopilot/SKILL.md) is the default for feature requests. The assistant follows existing design conventions and handles tool names, scripts and flags for you. If a business decision blocks progress, such as who may approve an order, it asks in plain language.
+
+1. **Define the task.** Map who submits, approves and views an order on both screens. Cover success, empty results, loading, errors and working offline.
+2. **Start the project.** The assistant checks the local setup, starts the services and confirms each one is ready.
+3. **Build the feature.** Connect the backend, admin panel and mobile app. Check permissions, wording and data, then build and test.
+4. **Try the whole task.** In a real browser, mobile web view and simulator or device, switch tabs, search, filter, submit empty and invalid forms, save, reopen, scroll to the bottom and go back. Switch themes, languages and brands. Look for wasted steps.
+5. **Inspect every screenshot.** Review desktop at 1440×900 and mobile at 390×844 and 354×760 against 12 native-feel checks. Test gestures, motion and haptics on a device.
+6. **Fix and verify.** Rebuild, repeat the walkthrough, capture fresh images and inspect them until zero defects remain. The assistant shares results and screenshots and identifies anything it could not verify.
+
+This repository provides instructions and plans. The full loop needs an assistant with access to the selected products, local services, browser and device controls, and image viewing. To limit the work, say “Just write the plan.”
+
 ## Installation
 
-Choose **mugsun-stack** for 9 implementation skills or **mugsun-engineering** for 10 workflow skills from planning through delivery. Pick one installation method below.
-
-For example, ask “Write a spec for exporting work orders. Cover permissions, row visibility and acceptance cases. Stop at the spec.” Once `mugsun-spec` defines the contract, `mugsun-boot` can implement the monolith endpoint and `mugsun-pc` can add the admin action.
+Start with **mugsun-stack** for 10 skills including Autopilot. **mugsun-engineering** adds 10 workflow skills from planning through delivery. Pick one installation method below.
 
 ### 1. npx skills
 
@@ -55,16 +68,18 @@ claude plugin install mugsun-engineering@mugsun-skills
 
 ### 3. Local installer
 
-Clone the repository outside your project. Set `project` to the absolute path of an existing project. This example previews and then copies the ten engineering skills for Codex.
+Clone the repository outside your project. Set `project` to the absolute path of an existing project. This example previews and then copies all 10 stack skills including Autopilot for Codex.
 
 ```sh
 git clone https://github.com/mugsun/mugsun-skills.git
 cd mugsun-skills
 project="/path/to/your-project"
 ./scripts/install.sh --list
-./scripts/install.sh --project "$project" --group engineering --tool codex --dry-run
-./scripts/install.sh --project "$project" --group engineering --tool codex
+./scripts/install.sh --project "$project" --group stack --tool codex --with-mcp --dry-run
+./scripts/install.sh --project "$project" --group stack --tool codex --with-mcp
 ```
+
+The `--with-mcp` option adds the server entry to the project's `.mcp.json`. Keep this checkout. If your client only loads skills, connect the same local server in the client. The assistant can also start `node mcp/mugsun-mcp-server.mjs` here with Node.js 22.15+.
 
 The examples below link the stack group for Claude Code, copy one skill for two tools, and preview removal of the engineering group.
 
@@ -79,25 +94,14 @@ The examples below link the stack group for Claude Code, copy one skill for two 
 - Rerun the copy command to update. With `--symlink`, keep the checkout in place and update the source. Back up local edits before replacing an installed skill.
 - `--clean` removes selected installations. For a symlink it removes only the link. Preview with `--dry-run` and remove that flag once you have checked the destinations.
 
-## 30-second instructions for AI assistants
-
-> Read [AGENTS.md](./AGENTS.md) and [llms.txt](./llms.txt). Start
-> `node mcp/mugsun-mcp-server.mjs` with Node 22.15+. Pass the absolute parent
-> of the three checkouts as `workspaceRoot` to `mugsun_inspect_workspace` and
-> `mugsun_boot_playbook`. Resolve blockers, check ports, then start PostgreSQL, Redis,
-> Boot, PC and App H5 in order, waiting for each health check. Inspect the
-> contracts, pick a recipe and preview the scaffold. Build all five `uiCraft`
-> states, check each file and run `visualVerify`. For PC, pass the changed
-> path as `route` and run the playbook's `visualChecks`. Report screenshots
-> and test results. Stop only the services started by this run.
-
 ## Harness v3.0
 
-The [unified MCP server](./mcp/mugsun-mcp-server.mjs) exposes nine tools over stdio. The playbook returns JSON and leaves command execution to the caller.
+The [unified MCP server](./mcp/mugsun-mcp-server.mjs) exposes 10 tools over stdio. The assistant follows [AGENTS.md](./AGENTS.md) and [llms.txt](./llms.txt) to start the server and execute the JSON plans returned by `mugsun_boot_playbook` and `mugsun_ux_audit_playbook`.
 
 1. Discover projects with `mugsun_inspect_workspace`. Use `mugsun_list_recipes` and `mugsun_get_recipe` to choose from [eight recipes](./mcp/recipes.mjs).
 2. Check migration versions, icons and component contracts with `mugsun_inspect_boot_contracts`, `mugsun_inspect_pc_catalog` and `mugsun_inspect_ui_component` as needed.
 3. Preview Boot, PC and mobile files with `mugsun_scaffold_feature` or the [scaffolder CLI](./scripts/mugsun-scaffold.mjs). After review, replace `--dry-run` with `--apply` to write files. Run `mugsun_check_file` on each file.
+4. Supply each `target` and its actual `routes` to the [UX audit plan](./mcp/ux-audit-playbook.mjs). Run each complete `commandLine` in its checkout. PC runs `pnpm run verify:visual` with the route, local base URL and `--interactive`. App runs `npm run verify:native`. Open every PNG across light/dark and zh/en.
 
 ```sh
 ./scripts/install.sh --project "$project" --group stack --with-mcp --with-hooks --dry-run
@@ -124,10 +128,11 @@ Use the original destination by adjusting `--tool` or supplying `--target`. This
 
 ## Skill Catalog
 
-### mugsun-stack · 9 skills
+### mugsun-stack · 10 skills
 
 | Skill | Example request | Scope and output |
 | --- | --- | --- |
+| [mugsun-autopilot](./skills/mugsun-autopilot/SKILL.md) | Add purchase order approvals | Default workflow from a plain-language wish through implementation, walkthroughs, image review and fixes |
 | [mugsun-boot](./skills/mugsun-boot/SKILL.md) | Add work orders to the monolith | Entities, endpoints, tenant isolation, permissions and guard tests |
 | [mugsun-db](./skills/mugsun-db/SKILL.md) | Add a unique constraint | Flyway V migrations across six main database dialects or T migrations across two tracking dialects |
 | [mugsun-cloud](./skills/mugsun-cloud/SKILL.md) | Connect two microservices | Cell services, gateway routes and Spring 7 contracts |

@@ -14,13 +14,19 @@ export const defaultVisualRoute = '/system/purchase-order'
 // A literal shell argument. No URL decoding, dot segments or shell metacharacters.
 export const visualRoutePattern = /^\/(?:[A-Za-z0-9_-]+(?:[./][A-Za-z0-9_-]+)*\/?)?$/
 
-export function pcVisualGatesFor(route, pcPort) {
+export function pcVisualArgs(route, pcPort) {
   if (typeof route !== 'string' || !visualRoutePattern.test(route)) throw new TypeError('Invalid PC route')
   if (!Number.isInteger(pcPort) || pcPort < 1 || pcPort > 65535) throw new TypeError('Invalid PC port')
+  const args = ['--route', route, '--base-url', 'http://127.0.0.1:' + pcPort]
+  if (!route.startsWith('/auth/')) args.push('--login')
+  return args
+}
+
+export function pcVisualGatesFor(route, pcPort) {
   return [
     {
       script: 'verify:visual', file: 'scripts/ai-visual-verify.mjs',
-      command: 'pnpm run verify:visual --route ' + route + ' --base-url http://127.0.0.1:' + pcPort,
+      command: 'pnpm run verify:visual ' + pcVisualArgs(route, pcPort).join(' '),
       when: 'Use when package.json defines verify:visual and scripts/ai-visual-verify.mjs is present. Substitute the changed route and PC port.'
     },
     {

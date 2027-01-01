@@ -24,7 +24,7 @@
 - `name` 与目录名相同。`description` 用第三人称写中英双语触发场景和概念边界，建议 100–155 个字符。具体的技能分派留在正文。
 - 声明 `license: MIT`。在 `metadata` 下写 `author: mugsun`、`version: "2.0.0"` 和 `group: stack` 或 `group: engineering`。依赖特定工具时用 `compatibility` 说明。
 - [plugin.json](./plugin.json) 通过 `skills/` 自动发现技能，无需手写技能列表。
-- 在 [.claude-plugin/marketplace.json](./.claude-plugin/marketplace.json) 中按组登记 `./skills/<name>`，每项只登记一次。当前 `mugsun-stack` 有 9 套，`mugsun-engineering` 有 10 套。两份清单的版本须一致。
+- 在 [.claude-plugin/marketplace.json](./.claude-plugin/marketplace.json) 中按组登记 `./skills/<name>`，每项只登记一次。当前 `mugsun-stack` 和 `mugsun-engineering` 各有 10 套。两份清单的版本须一致。
 - 全目录按每套技能的 `name` 和 `description` 两行合并估算，合计不超过 1,450 个 token。每个非 ASCII 字符计 1，ASCII 字符总数除以 4 后向上取整。描述余弦相似度达到 0.18 时复核触发边界。
 
 ## 本地检查
@@ -47,7 +47,7 @@ python3 -IBS scripts/validate_skills.py
 python3 -B -S -m unittest discover -s tests -v
 ```
 
-检查本地发现结果时，运行 `npx -y skills add . --list`，核对列出的 19 个名称。已安装 gitleaks 和 lychee 时，还可在本地检查历史和 Markdown 链接。
+检查本地发现结果时，运行 `npx -y skills add . --list`，核对列出的 20 个名称。已安装 gitleaks 和 lychee 时，还可在本地检查历史和 Markdown 链接。
 
 ```bash
 gitleaks git --log-opts="--all" --redact --no-banner --exit-code 1 .

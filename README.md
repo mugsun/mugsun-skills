@@ -9,12 +9,12 @@
 
   <h1>mugsun-skills</h1>
 
-  <p><strong>v2.0.0 · 19 套 Agent Skills，覆盖 Mugsun 技术栈与日常工程流程。</strong></p>
+  <p><strong>20 套 Agent Skills · 10 个 MCP 工具 · 一句话开始做功能</strong></p>
 
   <p>
     <a href="https://github.com/mugsun/mugsun-skills/releases/latest"><img src="https://img.shields.io/github/v/release/mugsun/mugsun-skills?style=flat-square&color=1d84ff" alt="Release" /></a>
     <a href="https://github.com/mugsun/mugsun-skills/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/mugsun/mugsun-skills/ci.yml?branch=main&style=flat-square&label=CI" alt="CI" /></a>
-    <a href="https://agentskills.io"><img src="https://img.shields.io/badge/Agent%20Skills-19%20Skills-7C3AED?style=flat-square" alt="Agent Skills: 19 Skills" /></a>
+    <a href="https://agentskills.io"><img src="https://img.shields.io/badge/Agent%20Skills-20%20Skills-7C3AED?style=flat-square" alt="Agent Skills: 20 Skills" /></a>
     <a href="./LICENSE"><img src="https://img.shields.io/github/license/mugsun/mugsun-skills?style=flat-square&color=2ea44f" alt="License: MIT" /></a>
   </p>
 
@@ -29,11 +29,24 @@
   </p>
 </div>
 
+## 直接说你想做什么
+
+> 帮我做个采购单审批，手机和后台都要好看好用。
+
+选好项目后，说这句话就能开始。助手默认使用 [mugsun-autopilot](./skills/mugsun-autopilot/SKILL.md)，沿用项目已有的界面和操作习惯。你无需指定工具、脚本或命令参数。遇到必须由你决定的业务问题，例如谁有权审批，助手会用日常语言提问。
+
+1. **理清需求**。明确谁能提交、审批和查看记录，画出两端的操作路径，考虑正常、无数据、加载中、出错和离线时的体验。
+2. **准备环境**。助手自行检查并启动本地服务，确认每个服务都能用。
+3. **完成功能**。接通后台、管理页面和手机应用，核对权限、文案与数据，运行构建和测试。
+4. **按用户的方式走一遍**。在真实浏览器、手机网页和模拟器或真机上切换标签、搜索、筛选、空表提交、输错再改、保存重开、滚到底部并返回。切换明暗、中英文和品牌，找出多余步骤。
+5. **逐张看图**。检查电脑 1440×900、手机 390×844 和 354×760 下的每张截图，对照 12 项原生体验标准复查。另用真机检查手势、动效和触感。
+6. **修好再验**。修复每个缺陷后重新构建、走查、截图和复查，直到缺陷清零。助手附上实测结果和截图，单独说明尚未验证的部分。
+
+本仓库提供助手指引和检查清单。完整执行需要助手能访问所选项目、运行本地服务、操作浏览器和设备并查看截图。只想先看方案时，直接说「只写方案」即可。
+
 ## 安装
 
-先按任务选组。**mugsun-stack** 的 9 套技能负责具体技术实现，**mugsun-engineering** 的 10 套技能负责从计划到交付的工程流程。三种安装方式任选一种。
-
-例如，想给工单列表增加导出功能，可以先说「只写导出规格，列出权限、数据范围和验收场景」。`mugsun-spec` 会先写契约。开始实施时，单体接口交给 `mugsun-boot`，管理台按钮交给 `mugsun-pc`。
+首次使用建议安装 **mugsun-stack**，含默认助手和技术栈技能，共 10 套。**mugsun-engineering** 另有 10 套工程技能，覆盖计划到交付。三种安装方式任选一种。
 
 ### 1. npx skills
 
@@ -55,16 +68,18 @@ claude plugin install mugsun-engineering@mugsun-skills
 
 ### 3. 从本地仓库安装
 
-在目标项目之外克隆仓库。把 `project` 改成已有项目的绝对路径。以下示例先预览，再为 Codex 复制 10 套工程技能。
+在目标项目之外克隆仓库。把 `project` 改成已有项目的绝对路径。以下示例先预览，再为 Codex 复制含默认助手的 10 套技术栈技能。
 
 ```sh
 git clone https://github.com/mugsun/mugsun-skills.git
 cd mugsun-skills
 project="/path/to/your-project"
 ./scripts/install.sh --list
-./scripts/install.sh --project "$project" --group engineering --tool codex --dry-run
-./scripts/install.sh --project "$project" --group engineering --tool codex
+./scripts/install.sh --project "$project" --group stack --tool codex --with-mcp --dry-run
+./scripts/install.sh --project "$project" --group stack --tool codex --with-mcp
 ```
+
+复制技能时，`--with-mcp` 会把服务入口写入项目的 `.mcp.json`。保留本仓库。如果客户端只加载技能，请在客户端接入同一个本地服务。助手也可以用 Node.js 22.15+ 从本仓库运行 `node mcp/mugsun-mcp-server.mjs`。
 
 下列命令分别演示为 Claude Code 链接技术栈技能、给两个工具安装单项技能，以及预览清理范围。
 
@@ -79,23 +94,14 @@ project="/path/to/your-project"
 - 复制安装更新时重跑原命令。使用 `--symlink` 时保留源码目录，更新源码即可。重装会替换同名技能，请先备份本地修改。
 - `--clean` 删除所选的已安装技能，遇到软链接只移除链接。先用 `--dry-run` 检查目标，确认后去掉该选项执行。
 
-## 给 AI 助手的 30 秒指令
-
-> 先读 [AGENTS.md](./AGENTS.md) 和 [llms.txt](./llms.txt)。用 Node 22.15+
-> 启动 `node mcp/mugsun-mcp-server.mjs`，把三仓所在目录的绝对路径作为
-> `workspaceRoot` 传给 `mugsun_inspect_workspace` 和 `mugsun_boot_playbook`。
-> 解决阻塞项后按清单预检端口，依次启动 PostgreSQL、Redis、Boot、PC 和 App H5。
-> 核对契约，选配方并预览脚手架。按 `uiCraft` 实现五态，逐文件检查并执行
-> `visualVerify`。把实际页面路径作为 `route` 传给启动清单，按 `visualChecks` 验证 PC 页面。
-> 提交截图和实测结果，最后按清单仅停止本次启动的服务。
-
 ## Harness v3.0
 
-[统一 MCP 服务](./mcp/mugsun-mcp-server.mjs) 通过 stdio 提供 9 个工具。启动清单只返回 JSON，执行命令由调用方控制。
+[统一 MCP 服务](./mcp/mugsun-mcp-server.mjs) 通过 stdio 提供 10 个工具。助手按 [AGENTS.md](./AGENTS.md) 和 [llms.txt](./llms.txt) 启动服务并执行清单。`mugsun_boot_playbook` 和 `mugsun_ux_audit_playbook` 只返回 JSON 计划。
 
 1. 用 `mugsun_inspect_workspace` 确认项目，再用 `mugsun_list_recipes`、`mugsun_get_recipe` 从 [8 个配方](./mcp/recipes.mjs) 中选取场景。
 2. 按需用 `mugsun_inspect_boot_contracts`、`mugsun_inspect_pc_catalog`、`mugsun_inspect_ui_component` 核对迁移版本、图标和组件契约。
 3. 用 `mugsun_scaffold_feature` 或 [脚手架 CLI](./scripts/mugsun-scaffold.mjs) 预览 Boot、PC 和移动端文件。复核后把 `--dry-run` 换成 `--apply` 才会写入。逐个文件运行 `mugsun_check_file`。
+4. 按实际页面分别传入 `target` 和 `routes`，执行[体验审查清单](./mcp/ux-audit-playbook.mjs)。在各自目录执行完整的 `commandLine`。PC 的 `pnpm run verify:visual` 带页面路径、本地地址和 `--interactive`，App 运行 `npm run verify:native`。逐张检查明暗主题与中英文组合下的 PNG。
 
 ```sh
 ./scripts/install.sh --project "$project" --group stack --with-mcp --with-hooks --dry-run
@@ -122,10 +128,11 @@ python3 -IBS skills/mugsun-db/scripts/convert-new.py --check-file "$project/s1.s
 
 ## 技能目录
 
-### mugsun-stack · 9 套技术栈技能
+### mugsun-stack · 10 套技术栈技能
 
 | 技能 | 示例任务 | 交付范围 |
 | --- | --- | --- |
+| [mugsun-autopilot](./skills/mugsun-autopilot/SKILL.md) | 帮我做个采购单审批 | 默认从一句话开始，完成开发、双端走查、逐图审查和修复复验 |
 | [mugsun-boot](./skills/mugsun-boot/SKILL.md) | 给单体增加工单模块 | 实体、接口、租户隔离、权限与守卫测试 |
 | [mugsun-db](./skills/mugsun-db/SKILL.md) | 为业务表增加唯一约束 | Flyway 主库 V 系列六方言与埋点库 T 系列双方言迁移 |
 | [mugsun-cloud](./skills/mugsun-cloud/SKILL.md) | 接入跨服务查询 | Cell 服务、网关与 Spring 7 接口契约 |

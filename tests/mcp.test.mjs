@@ -9,6 +9,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { handleRequest, TOOLS } from '../mcp/mugsun-mcp-server.mjs'
+import { uxAuditPlaybook } from '../mcp/ux-audit-playbook.mjs'
 import { RECIPES, getRecipe, listRecipes } from '../mcp/recipes.mjs'
 import { inspectWorkspace, inspectBootContracts, inspectPcCatalog, inspectUiComponent } from '../mcp/inspectors.mjs'
 import { scaffoldFeature } from '../mcp/scaffolder.mjs'
@@ -113,9 +114,11 @@ test('MCP handshake, notifications, schemas, registration and JSON-RPC errors', 
   assert.equal(init.id, 0)
   assert.equal(init.result.protocolVersion, '2024-11-05')
   assert.deepEqual(init.result.serverInfo, { name: 'mugsun-mcp', version: '3.0.0' })
+  assert.match(init.result.instructions, /mugsun-autopilot.*mugsun_boot_playbook.*mugsun_ux_audit_playbook/)
   assert.deepEqual(ping.result, {})
   assert.deepEqual(list.result.tools, TOOLS)
-  assert.equal(new Set(TOOLS.map(t => t.name)).size, 9)
+  assert.equal(TOOLS.length, 10)
+  assert.equal(new Set(TOOLS.map(t => t.name)).size, 10)
   for (const { name, inputSchema, description } of TOOLS) {
     assert.match(name, /^mugsun_/)
     assert.ok(description)
@@ -194,7 +197,7 @@ test('all eight recipes provide complete integration and theme constraints', () 
       assert.ok(visualVerify.commands.some(c => c.command === 'node uni_modules/ms-ui/scripts/ms-ui-doctor.mjs . --strict'))
     } else {
       const primary = visualVerify.commands.find(c => c.script === 'verify:visual')
-      assert.equal(primary.command, 'pnpm run verify:visual --route /system/purchase-order --base-url http://127.0.0.1:3006')
+      assert.equal(primary.command, 'pnpm run verify:visual --route /system/purchase-order --base-url http://127.0.0.1:3006 --login')
       assert.match(primary.when, /scripts\/ai-visual-verify\.mjs/)
       assert.ok(visualVerify.commands.some(c => c.cwd === 'mugsun-pc' && c.command === 'pnpm run test:ui-check'))
     }
@@ -204,15 +207,17 @@ test('all eight recipes provide complete integration and theme constraints', () 
   }
 })
 
-test('all nine tools work over real newline stdio with live repository fixtures', t => {
+test('all ten tools work over real newline stdio with live repository fixtures', t => {
   const { workspaceRoot, bootDir, pcDir, mobileDir } = fixtures(t)
-  const [workspace, list, recipe, boot, pc, ui, preview, checked, playbook] = rpc(
+  const [workspace, list, recipe, boot, pc, ui, preview, checked, playbook, audit] = rpc(
     call('inspect_workspace', { workspaceRoot }), call('list_recipes'), call('get_recipe', { id: 'crud-standard' }),
     call('inspect_boot_contracts', { bootDir, query: 's1', limit: 1 }), call('inspect_pc_catalog', { pcDir, iconQuery: 'add' }),
     call('inspect_ui_component', { uiDir: mobileDir, query: 'ms-list-page', limit: 1 }),
     call('scaffold_feature', { ...spec, bootDir }), call('check_file', { filePath: join(pcDir, 'src/api/s1.ts') }),
-    call('boot_playbook', { workspaceRoot })
+    call('boot_playbook', { workspaceRoot }), call('ux_audit_playbook', { workspaceRoot })
   ).map(data)
+  assert.equal(audit.workspaceRoot, workspaceRoot)
+  assert.deepEqual(audit.commands.map(c => c.cwd), [pcDir, mobileDir])
   assert.equal(playbook.ready, false)
   assert.ok(playbook.blockers.length)
   assert.equal(workspace.repos.length, 3)
@@ -241,6 +246,171 @@ test('all nine tools work over real newline stdio with live repository fixtures'
   assert.deepEqual(ui.mpUsingComponents.sort(), ['ms-empty', 'ms-item', 'ms-list', 'ms-row'])
   assert.equal(preview.migrationVersion, 13)
   assert.ok(preview.dryRun && checked.ok)
+})
+
+const auditPlan = args => data(handleRequest(call('ux_audit_playbook', args)))
+
+test('UX audit covers both journeys, every screen, both themes and locales without running verifiers', t => {
+  const workspaceRoot = join(sandbox(t), 'two words')
+  const marker = join(workspaceRoot, 'ran')
+  for (const [name, script] of [['pc', 'verify:visual'], ['app', 'verify:native']]) {
+    put(workspaceRoot, 'mugsun-' + name + '/package.json', { scripts: { [script]: 'touch ../ran' } })
+  }
+  const plan = auditPlan({ workspaceRoot })
+  assert.deepEqual(auditPlan({ workspaceRoot, target: 'all' }), plan)
+  assert.equal(existsSync(marker), false)
+  assert.equal(plan.target, 'all')
+  assert.deepEqual(plan.routes, { pc: ['/system/purchase-order'], app: ['/pages/purchase-order/index'] })
+  assert.deepEqual(plan.commands.map(c => c.command), ['pnpm run verify:visual', 'npm run verify:native'])
+  assert.deepEqual(plan.commands[0].args, ['--route', '/system/purchase-order', '--base-url', 'http://127.0.0.1:3006',
+    '--login', '--out', 'test-results/visual/system-purchase-order', '--interactive'])
+  assert.deepEqual(plan.commands[1].args, [])
+  for (const { command, args, commandLine } of plan.commands) assert.equal(commandLine, [command, ...args].join(' '))
+  const expected = []
+  for (const [target, width, height] of [['pc', 1440, 900], ['app', 390, 844], ['app', 354, 760]]) {
+    for (const theme of ['light', 'dark']) {
+      for (const locale of ['zh', 'en']) expected.push({ target, width, height, theme, locale })
+    }
+  }
+  assert.deepEqual(plan.captureMatrix, expected)
+  for (const state of ['default', 'loading', 'empty', 'error', 'offline', 'invalid', 'saved']) {
+    assert.ok(plan.states.includes(state))
+  }
+  for (const target of ['pc', 'app']) {
+    const journey = plan.realUserWalkthrough[target]
+    const actions = journey.map(s => s.action)
+    assert.ok(journey.every(s => s.instruction && s.expect))
+    assert.deepEqual(actions, ['open', 'tabs', 'search', 'filter', 'empty-submit', 'invalid-submit',
+      'offline', 'retry', 'save', 'theme', 'locale', 'brand', 'scroll-bottom', 'back', 'friction'])
+    assert.match(journey.find(s => s.action === 'offline').instruction, /valid draft.*disconnect/i)
+    assert.match(journey.find(s => s.action === 'save').instruction, /pending or committed/)
+  }
+  assert.match(JSON.stringify(plan.realUserWalkthrough.pc), /keyboard/i)
+  assert.match(JSON.stringify(plan.realUserWalkthrough.app), /simulator/i)
+  assert.match(plan.execution.join(' '), /every PNG/i)
+})
+
+test('UX thresholds, copy detection and the twelve native checks are actionable', () => {
+  const { pixelGeometryThresholds, nativeFeelRubric } = auditPlan()
+  const { rawCopyLeakPatterns, ...limits } = pixelGeometryThresholds
+  assert.deepEqual(limits, {
+    horizontalOverflow: 0, minTapTargetPx: { mobile: 44, desktop: 36 },
+    minContrastBody: 4.5, minContrastLarge: 3, maxDarkWhiteLeaks: 0,
+    maxClippedText: 0, maxBrokenImages: 0, maxConsoleErrors: 0
+  })
+  const patterns = rawCopyLeakPatterns.map(source => new RegExp(source, 'u'))
+  const leaks = text => patterns.some(re => re.test(text))
+  for (const text of ['undefined', 'null', '[object Object]', 'ReferenceError: v1',
+    'pages.orders.title', 'i18n.s1', 'orderId', 'TODO', '{{name}}', 'Network Error',
+    'Request failed with status code 500']) assert.ok(leaks(text), text)
+  for (const text of ['采购单审批', 'Order details', 'Save changes', 'Annulled']) assert.ok(!leaks(text), text)
+  assert.equal(nativeFeelRubric.length, 12)
+  assert.equal(new Set(nativeFeelRubric.map(rule => rule.id)).size, 12)
+  assert.ok(nativeFeelRubric.every(rule => rule.check.length > 30))
+  const checks = nativeFeelRubric.map(rule => rule.check).join(' ').toLowerCase()
+  for (const term of ['safe-area', '44pt', 'press-scale', 'haptic', 'squircle', 'elevation', '354px',
+    'orphan', 'tap-highlight', 'user-select', 'scrollbar', 'overscroll', 'english', 'vapor', 'apple hig']) {
+    assert.ok(checks.includes(term), term)
+  }
+})
+
+test('UX audit scopes overrides and never selects a sibling, parent or linked checkout', t => {
+  const { workspaceRoot, pcDir, mobileDir } = fixtures(t)
+  const routes = ['/orders/list', '/orders/edit']
+  const viewports = [{ width: 768, height: 1024 }]
+  const plan = auditPlan({ workspaceRoot: pcDir, target: 'pc', routes, viewports })
+  assert.deepEqual(plan.routes, { pc: routes })
+  assert.deepEqual(Object.keys(plan.realUserWalkthrough), ['pc'])
+  assert.equal(plan.captureMatrix.length, 4)
+  assert.ok(plan.captureMatrix.every(c => c.target === 'pc' && c.width === 768 && c.height === 1024))
+  assert.deepEqual(plan.commands.map(c => c.args[1]), routes)
+  assert.ok(plan.commands.every(c => c.cwd === pcDir && c.command === 'pnpm run verify:visual'))
+  const app = auditPlan({ workspaceRoot, target: 'app', routes })
+  assert.deepEqual(app.routes, { app: routes })
+  assert.deepEqual(Object.keys(app.realUserWalkthrough), ['app'])
+  assert.equal(app.captureMatrix.length, 8)
+  assert.deepEqual(app.commands.map(c => c.cwd), [mobileDir])
+  const other = sandbox(t)
+  symlinkSync(mobileDir, join(other, 'mugsun-app'), 'dir')
+  const link = join(other, 'workspace')
+  symlinkSync(workspaceRoot, link, 'dir')
+  assert.throws(() => uxAuditPlaybook({ workspaceRoot: link }), TypeError)
+  assert.equal(handleRequest(call('ux_audit_playbook', { workspaceRoot: link })).error.code, -32602)
+  for (const root of [pcDir, other]) {
+    const blocked = auditPlan({ workspaceRoot: root, target: 'app' })
+    assert.equal(blocked.commands[0].cwd, null)
+    assert.ok(blocked.blockers.length)
+    assert.ok(!JSON.stringify(blocked).includes(mobileDir))
+  }
+})
+
+test('annotating an audit leaves its inputs and future thresholds and checks unchanged', () => {
+  const routes = ['/s1']
+  const plan = uxAuditPlaybook({ routes })
+  const baseline = uxAuditPlaybook({ routes })
+  plan.routes.pc.push('/s2')
+  plan.pixelGeometryThresholds.minTapTargetPx.mobile = 1
+  plan.nativeFeelRubric[0].check = 's1'
+  plan.execution.pop()
+  assert.deepEqual(routes, ['/s1'])
+  assert.deepEqual(plan.routes.app, routes)
+  assert.deepEqual(uxAuditPlaybook({ routes }), baseline)
+})
+
+test('PC audit isolates colliding output paths and only treats /auth/ as public', () => {
+  const routes = ['/auth/', '/auth/login', '/auth', '/authz/login', '/', '/root', '/s1/s2', '/s1-s2',
+    '/S1.S2', '/s1_s2/', '/s1--s2', '/s1-s2-2', '/s1/' + 'a'.repeat(300)]
+  const outputs = list => auditPlan({ target: 'pc', routes: list }).commands.map(({ args }, i) => {
+    assert.equal(args.filter(a => a === '--login').length, list[i].startsWith('/auth/') ? 0 : 1)
+    assert.equal(args.filter(a => a === '--out').length, 1)
+    const out = args[args.indexOf('--out') + 1]
+    assert.match(out, /^test-results\/visual\/[a-z0-9][a-z0-9-]{0,127}$/)
+    return out
+  })
+  const paths = outputs(routes)
+  assert.equal(new Set(paths).size, routes.length)
+  assert.deepEqual(outputs(routes.toReversed()).reverse(), paths)
+})
+
+test('interactive audit passes each literal PC route once and keeps the App verifier separate', t => {
+  const { workspaceRoot, pcDir, mobileDir } = fixtures(t)
+  const routes = ['/s1/list.v2', '/s2/item_1/']
+  const plan = uxAuditPlaybook({ workspaceRoot, routes })
+  assert.deepEqual(plan, auditPlan({ workspaceRoot, routes }))
+  assert.equal(plan.commands.length, 3)
+  for (const [index, route] of routes.entries()) {
+    const { cwd, commandLine } = plan.commands[index]
+    assert.equal(cwd, pcDir)
+    const out = 'test-results/visual/' + ['s1-list-v2', 's2-item-1'][index]
+    assert.equal(commandLine, 'pnpm run verify:visual --route ' + route +
+      ' --base-url http://127.0.0.1:3006 --login --out ' + out + ' --interactive')
+    const probe = spawnSync('sh', ['-c', 'pnpm() { printf "%s\\n" "$@"; }\n' + commandLine], { cwd, encoding: 'utf8' })
+    assert.equal(probe.status, 0)
+    assert.deepEqual(probe.stdout.trimEnd().split('\n'),
+      ['run', 'verify:visual', '--route', route, '--base-url', 'http://127.0.0.1:3006',
+        '--login', '--out', out, '--interactive'])
+  }
+  assert.equal(plan.commands[2].cwd, mobileDir)
+  assert.equal(plan.commands[2].commandLine, 'npm run verify:native')
+})
+
+test('UX audit rejects malformed or ambiguous input through the module and MCP', () => {
+  const viewport = { width: 390, height: 844 }
+  const bad = [
+    null, [], { extra: true }, { target: 'mobile' }, { target: 'constructor' }, { target: 'PC' },
+    { target: null }, { workspaceRoot: ' ' }, { workspaceRoot: 's1\0s2' },
+    { workspaceRoot: '../s1' }, { workspaceRoot: 's1/../s2' }, { workspaceRoot: 's1\\..\\s2' },
+    { routes: [] }, { routes: '/s1' }, { routes: [['/s1']] }, { routes: ['/s1', '/s2/..'] },
+    { routes: ['/s1', '/s1'] }, { viewports: [] }, { viewports: [viewport, { height: 844, width: 390 }] },
+    { viewports: [{ width: 1 }] }, { viewports: [{ ...viewport, scale: 2 }] },
+    ...[0, -1, 2.5, 16385, '390', null].map(width => ({ viewports: [{ ...viewport, width }] })),
+    ...[null, 's1', '//s1', '/../s1', '/a/../b', '/./a', '/a\\b', '/a?x', '/a#x', '/%2e%2e/s1',
+      '/a b', '/a\n', '/a;b', '/s1 --interactive'].map(path => ({ routes: [path] }))
+  ]
+  for (const args of bad) {
+    assert.throws(() => uxAuditPlaybook(args), TypeError, JSON.stringify(args))
+    assert.equal(handleRequest(call('ux_audit_playbook', args)).error?.code, -32602, JSON.stringify(args))
+  }
 })
 
 test('boot plan is deterministic, read-only and gates launches on local readiness', t => {
@@ -304,6 +474,54 @@ function bootFixture(t) {
   return { workspaceRoot, boot, pc, app, plan }
 }
 
+test('Vapor projects publish before a port-aware static preview and run the native check', t => {
+  const { plan, app } = bootFixture(t)
+  put(app, 'package.json', { scripts: { 'verify:native': 's1' } })
+  const run = plan({ app: 15173 })
+  assert.deepEqual(run.blockers, [])
+  assert.equal(run.ready, true)
+  assert.deepEqual(run.steps.slice(-2).map(s => s.id), ['app-publish', 'app'])
+  const [publish, preview] = run.steps.slice(-2)
+  assert.equal(publish.cwd, app)
+  assert.match(publish.command, /^cli publish --platform h5 /)
+  assert.match(publish.interactiveAlternative, /^cli launch web /)
+  assert.match(preview.command, /http\.server 15173 --bind 127\.0\.0\.1 --directory unpackage\/dist\/build\/web/)
+  assert.equal(preview.health.endpoint, 'http://127.0.0.1:15173/')
+  assert.equal(preview.processGroup, 'APP_PGID')
+  assert.equal(run.stop[0].requiresHandle, 'APP_PGID')
+  assert.ok(!run.stop.some(s => s.id === publish.id))
+  assert.ok(run.visualChecks.some(s => s.cwd === app && s.command === 'npm run verify:native'))
+  for (const id of ['hbuilderx', 'python', 'npm']) assert.ok(run.prerequisites.some(s => s.id === id))
+  for (const command of [publish.command, publish.interactiveAlternative, preview.command]) {
+    assert.equal(spawnSync('sh', ['-n', '-c', command]).status, 0)
+  }
+  assert.deepEqual(fs.readdirSync(app), ['package.json'])
+})
+
+test('Vapor markers require two local files and never displace a custom dev script', t => {
+  const { plan, app } = bootFixture(t)
+  rmSync(join(app, 'package.json'))
+  const pages = put(app, 'pages.json', {})
+  assert.equal(plan().ready, false)
+  symlinkSync(pages, join(app, 'manifest.json'))
+  assert.equal(plan().ready, false)
+  rmSync(join(app, 'manifest.json'))
+  put(app, 'manifest.json', {})
+  const run = plan()
+  assert.equal(run.ready, true)
+  assert.ok(run.steps.some(s => s.id === 'app-publish'))
+  assert.ok(!run.steps.some(s => s.id === 'install-app'))
+  assert.ok(run.unavailableChecks.some(s => s.includes('npm run verify:native')))
+  for (const name of ['dev', 'dev:h5']) {
+    put(app, 'package.json', { scripts: { [name]: 's1', 'verify:native': 's2' } })
+    const custom = plan()
+    assert.equal(custom.ready, true)
+    assert.ok(custom.steps.at(-1).command.includes('run ' + name + ' --host'))
+    assert.ok(!custom.steps.some(s => s.id === 'app-publish'))
+    assert.ok(!custom.prerequisites.some(s => s.id === 'hbuilderx'))
+  }
+})
+
 test('single checkouts and missing siblings contain only local, addressable actions', t => {
   const { boot, pc, app, workspaceRoot } = bootFixture(t)
   for (const dir of [boot, pc, app, join(workspaceRoot, 'absent')]) {
@@ -333,8 +551,11 @@ test('preflight and visual verification discover local scripts without executing
   const run = plan()
   assert.equal(preflight(run).cwd, boot)
   assert.match(preflight(run).command, /scripts\/ai-stack-status\.sh --json$/)
-  assert.equal(run.visualChecks[0].command, 'pnpm run verify:visual --route /system/purchase-order --base-url http://127.0.0.1:3006')
+  assert.equal(run.visualChecks[0].command, 'pnpm run verify:visual --route /system/purchase-order --base-url http://127.0.0.1:3006 --login')
   assert.equal(run.visualChecks[0].cwd, pc)
+  const [audit] = auditPlan({ workspaceRoot: pc, target: 'pc', routes: [run.route] }).commands
+  assert.equal(audit.commandLine, run.visualChecks[0].command + ' --out test-results/visual/system-purchase-order --interactive')
+  assert.doesNotMatch(plan({}, '/auth/login').visualChecks[0].command, /--login/)
   assert.deepEqual(plan(), run)
   const custom = plan({ boot: 18080 })
   assert.match(preflight(custom).command, /ai-stack-status/)
@@ -360,16 +581,16 @@ test('visual command passes the requested route and PC listener as separate argu
   const [check] = run.visualChecks
   assert.equal(run.route, route)
   assert.equal(check.cwd, pc)
-  assert.equal(check.command, 'pnpm run verify:visual --route /system/s1-detail/item_2 --base-url http://127.0.0.1:13006')
+  assert.equal(check.command, 'pnpm run verify:visual --route /system/s1-detail/item_2 --base-url http://127.0.0.1:13006 --login')
   const result = spawnSync('sh', ['-c', 'pnpm() { printf "%s\\n" "$@"; }\n' + check.command], {
     cwd: check.cwd, encoding: 'utf8'
   })
   assert.equal(result.status, 0)
   assert.deepEqual(result.stdout.trim().split('\n'), [
-    'run', 'verify:visual', '--route', route, '--base-url', 'http://127.0.0.1:13006'
+    'run', 'verify:visual', '--route', route, '--base-url', 'http://127.0.0.1:13006', '--login'
   ])
   assert.equal(plan().route, '/system/purchase-order')
-  assert.equal(plan({}, '/').visualChecks[0].command, 'pnpm run verify:visual --route / --base-url http://127.0.0.1:3006')
+  assert.equal(plan({}, '/').visualChecks[0].command, 'pnpm run verify:visual --route / --base-url http://127.0.0.1:3006 --login')
 })
 
 test('invalid PC routes fail before discovery, including on a workspace without a verifier', t => {

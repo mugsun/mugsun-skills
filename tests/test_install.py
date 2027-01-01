@@ -14,7 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 INSTALL = ROOT / "scripts/install.sh"
 SKILLS = ROOT / "skills"
-STACK = {"mugsun-boot", "mugsun-db", "mugsun-cloud", "mugsun-core", "mugsun-pc",
+STACK = {"mugsun-autopilot", "mugsun-boot", "mugsun-db", "mugsun-cloud", "mugsun-core", "mugsun-pc",
          "mugsun-ui", "mugsun-app", "mugsun-uniappx-sdk", "mugsun-track"}
 PROTECTED = {"mugsun-app-build", "mugsun-app-ms-ui", "ms-ledger-driven-qa", "user-custom-skill"}
 TOOLS = ("--tool", "codex", "--tool", "hbuilderx")
@@ -250,7 +250,7 @@ exec "$REAL_MV" "$@"
         self.assertTrue(skill.is_file())
 
     def seed_projects(self):
-        self.assertEqual(len(ALL), 19)
+        self.assertEqual(len(ALL), 20)
         self.assertFalse(ALL & (PROTECTED | {"mugsun-design"}))
         self.targets = (self.target, self.project / ".hbuilderx/uni-agent/skills")
         self.legacy_source = self.project / "legacy"

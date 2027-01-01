@@ -12,7 +12,7 @@ from urllib.parse import unquote
 
 
 VERSION = "2.0.0"
-GROUP_COUNTS = {"stack": 9, "engineering": 10}
+GROUP_COUNTS = {"stack": 10, "engineering": 10}
 FIELDS = {"name", "description", "license", "compatibility", "allowed-tools", "metadata"}
 NAME = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f\ud800-\udfff\ufffe\uffff]")

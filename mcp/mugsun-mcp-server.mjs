@@ -6,12 +6,10 @@ import { inspectWorkspace, inspectBootContracts, inspectPcCatalog, inspectUiComp
 import { scaffoldFeature } from './scaffolder.mjs'
 import { checkFile } from './checker.mjs'
 import { bootPlaybook, defaultPorts } from './boot-playbook.mjs'
+import { uxAuditInputSchema, uxAuditPlaybook } from './ux-audit-playbook.mjs'
+import { accepts, choice, integer, isObject, object, string } from './input-schema.mjs'
 
-const string = description => ({ type: 'string', minLength: 1, description })
 const boolean = description => ({ type: 'boolean', description })
-const integer = (maximum, description) => ({ type: 'integer', minimum: 1, maximum, description })
-const choice = values => ({ type: 'string', enum: values })
-const object = (properties, required = []) => ({ type: 'object', properties, required, additionalProperties: false })
 const limit = integer(200, 'Maximum sample size per category. Exact UI contracts are always complete.')
 const recipe = choice(RECIPES.map(entry => entry.id))
 const route = {
@@ -62,28 +60,19 @@ const registrations = [
       lint: boolean('Run local PC linters') }, ['filePath']), a => checkFile(a.filePath, a)],
   ['boot_playbook', 'Plan local PostgreSQL, Redis, Boot, PC and App H5 startup, health, smoke and teardown. Does not execute commands.',
     object({ workspaceRoot: string('Parent of the checkouts or a single checkout, defaults to cwd'), ports, route }),
-    a => bootPlaybook(a.workspaceRoot, a.ports, a.route)]
+    a => bootPlaybook(a.workspaceRoot, a.ports, a.route)],
+  ['ux_audit_playbook', 'Plan real-user walkthroughs, pixel measurements and native-feel reviews. Does not execute commands.',
+    uxAuditInputSchema, uxAuditPlaybook]
 ]
 export const TOOLS = registrations.map(([name, description, inputSchema]) => ({ name: 'mugsun_' + name, description, inputSchema }))
 
-const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value)
-
-// Validate exactly the JSON Schema subset used by the registrations above.
-function accepts(schema, value) {
-  if (schema.enum) return schema.enum.includes(value)
-  switch (schema.type) {
-    case 'object':
-      return isObject(value) && schema.required.every(key => Object.hasOwn(value, key))
-        && Object.keys(value).every(key => Object.hasOwn(schema.properties, key) && accepts(schema.properties[key], value[key]))
-    case 'integer': return Number.isInteger(value) && value >= schema.minimum && value <= schema.maximum
-    case 'array':
-      return Array.isArray(value) && value.length >= schema.minItems && value.every(item => accepts(schema.items, item))
-        && (!schema.uniqueItems || new Set(value).size === value.length)
-    case 'string': return typeof value === 'string' && value.trim().length >= schema.minLength
-      && (!schema.pattern || new RegExp(schema.pattern).test(value))
-    default: return typeof value === schema.type
-  }
-}
+// Clients connected only over stdio may not have loaded the skill catalog.
+const instructions = [
+  'For Mugsun feature requests, default to mugsun-autopilot. Accept a plain-language wish and handle tool names, scripts and flags yourself. Respect the requested scope and selected workspace.',
+  'Define roles, navigation and states. Inspect and start the local stack with mugsun_boot_playbook. Build from recipes and inspected contracts, then run the local checks.',
+  'Follow mugsun_ux_audit_playbook in a real browser and app. Run the verifiers, inspect every PNG and check native behavior on device. Fix, rebuild and repeat until zero defects remain.',
+  'The playbooks return plans. Report observed outcomes and any unverified checks in plain language.'
+].join(' ')
 
 const failure = (id, code, message) => ({ jsonrpc: '2.0', id, error: { code, message } })
 
@@ -99,7 +88,7 @@ export function handleRequest(request) {
   switch (method) {
     case 'initialize':
       return reply({ protocolVersion: '2024-11-05', capabilities: { tools: { listChanged: false } },
-        serverInfo: { name: 'mugsun-mcp', version: '3.0.0' } })
+        serverInfo: { name: 'mugsun-mcp', version: '3.0.0' }, instructions })
     case 'notifications/initialized':
     case 'ping': return reply({})
     case 'tools/list': return reply({ tools: TOOLS })

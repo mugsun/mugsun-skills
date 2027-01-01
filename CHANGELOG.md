@@ -4,12 +4,17 @@
 
 ## [Unreleased]
 
-## [2.0.0] - 2027-01-01
-
 ### 新增
 
-- Harness v3.0 统一 MCP 服务提供 9 个工具和 8 个配方。
+- 默认使用 `mugsun-autopilot`。用户只需说出愿望，无需提供工具名、脚本或参数。
+  六阶段依次为明确需求、检查并启动环境、全栈实现、真实走查、逐图审查、修复复验。
+  每轮重新构建、走查、截图和检查，直至缺陷清零。缺少证据的项目列为未验证。
+- 现有 20 套技能，技术栈与工程组各 10 套。Harness v3.0 提供 10 个 MCP 工具和 8 个配方。
+- `mugsun_ux_audit_playbook` 返回双端走查步骤、像素阈值、截图矩阵和 12 项原生体验检查。
+  PC 审查用 `--interactive`，按路由分开保存截图和报告，仅 `/auth/` 前缀免登录。
+  助手逐张查看 PNG，记录检查结果与证据。
 - `mugsun_boot_playbook` 返回本地全栈启动、健康检查、冒烟测试与停机清单。
+- App 无开发脚本时支持 HBuilderX 发布与本地 Web 预览，按需运行 `npm run verify:native`。
 - 启动清单支持自定义端口，自动识别 Boot 状态脚本和 PC 的 `verify:visual`。
 - PC 视觉检查命令带上必需的 `--route` 和与 PC 端口一致的 `--base-url`。
 - 全部配方新增 `uiCraft` 五态布局约定和 `visualVerify` 视觉复查步骤。
@@ -18,6 +23,11 @@
 - PostToolUse 编辑后即时检查。安装时可选 `--with-mcp`、`--with-hooks`。
 - SQL 改为词法与语句解析，支持 `--check-file`、方言选择和 JSON 诊断。
 - 增加清单路径校验、Node.js 门禁和跨进程集成测试。
+
+## [2.0.0]
+
+### 新增
+
 - 19 套 Agent Skills 分为两个可独立安装的 Claude Code 插件。
   `mugsun-stack` 包含 9 套技术栈技能，`mugsun-engineering` 包含 10 套工程技能。
 - 新增 `mugsun-cloud`、`mugsun-core`、`mugsun-pc`、`mugsun-app`、

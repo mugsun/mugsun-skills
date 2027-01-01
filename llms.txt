@@ -1,7 +1,26 @@
 # Mugsun Skills
 
-> MIT. Nineteen skills and nine local MCP tools for Mugsun development.
+> MIT. 20 skills and 10 local MCP tools for Mugsun development.
 > Read the target checkout's instructions before editing its code.
+
+## Default six-stage Autopilot loop
+
+Use [mugsun-autopilot](./skills/mugsun-autopilot/SKILL.md) for feature wishes
+such as “帮我做个采购单审批，手机和后台都要好看好用”. Follow the zero-jargon
+rule. Infer reversible defaults, respect explicit scope and run the technical
+steps yourself. Never ask the user to provide tool names, scripts or flags.
+
+1. Turn intent into a product and UX spec with roles, PC and App navigation
+   and happy, empty, loading, error and offline flows.
+2. Check the environment quietly, boot the local stack and confirm health.
+3. Build Boot, PC and App from recipes and contracts. Run hooks and AST gates.
+4. Use mugsun_ux_audit_playbook to walk real browser, H5 and native journeys.
+   Exercise tabs, search, filters, invalid and empty submit, save, recovery,
+   brand, theme, language, bottom scroll and Back. Identify friction.
+5. Run both visual verifiers, measure geometry and inspect every PNG against
+   the 12 native-feel checks. Verify gestures, motion and haptics on device.
+6. Fix every defect, rebuild, replay, recapture and reinspect to zero defects.
+   Explain what works and any unverified behavior in the user's language.
 
 ## Start here
 
@@ -28,7 +47,10 @@ Boot 8080, PC 3006 and App H5 5173. Wait for each health check.
 For custom host ports add `"ports":{"pc":13006,"app":15173}` to playbook
 arguments. Use distinct integers from 1 to 65535 across postgres, redis,
 boot, pc and app. The plan also probes the custom listeners directly.
-Use the App's dev:h5 or dev script. Run smokeChecks against local test data.
+Prefer App dev:h5 or dev. Without either script, pages.json plus manifest.json
+or a verify:native script selects HBuilderX. Follow the plan to publish H5,
+then serve unpackage/dist/build/web on the planned loopback port with Python 3.
+Use cli launch web only for a separate IDE session. Run smokeChecks locally.
 Always follow stop in reverse service order using only the recorded handles.
 The temporary containers discard this run's data on shutdown.
 
@@ -62,16 +84,35 @@ Finish recipe-specific behavior and register routes in the owning checkout.
   the playbook's visualChecks. Pass the actual PC path as `route` without
   query or fragment. The default example for a declared `verify:visual`
   with `scripts/ai-visual-verify.mjs` uses
-  `pnpm run verify:visual --route /system/purchase-order --base-url http://127.0.0.1:3006`.
+  `pnpm run verify:visual --route /system/purchase-order --base-url http://127.0.0.1:3006 --login`.
+  Omit `--login` only for paths starting with `/auth/`.
   The base URL follows `ports.pc`. If unavailable, use the declared
   `pnpm run test:ui-check`. Run `pnpm run test:smoke` for the live stack.
 - In mugsun-app run node uni_modules/ms-ui/scripts/ms-ui-doctor.mjs . --strict
   and local verify_vapor and check_page_contract when available.
-- Capture default, loading, empty, error and dark narrow views at 390px
-  and 354px. Check zh/en, contrast, focus, overflow and keyboard overlap.
-  Fix, rerun and recapture. Report skipped gates separately from passes.
+- Run the [UX audit](./mcp/ux-audit-playbook.mjs) for the actual page paths.
+  All four arguments are optional. target defaults to all. routes is a list
+  of literal paths and viewports takes objects like {"width":390,"height":844}.
+  Both overrides apply to every selected target. Call separately for different
+  PC and App routes. Omit viewports for the full baseline.
+
+```jsonl
+{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"mugsun_ux_audit_playbook","arguments":{"workspaceRoot":"/work","target":"pc","routes":["/system/purchase-order"]}}}
+{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"mugsun_ux_audit_playbook","arguments":{"workspaceRoot":"/work","target":"app","routes":["/pages/purchase-order/index"]}}}
+```
+
+Resolve blockers. Execute each realUserWalkthrough in order. Run each complete
+commandLine once from its cwd. If building it from command and args instead,
+append args only once. The PC audit adds `--interactive` and a distinct
+`--out` directory under test-results/visual/ for each route. Use the live PC
+base URL. Run `npm run verify:native` on the fresh App build when defined.
+For each captureMatrix entry, capture all states of all routes for its target.
+Cover PC 1440x900 and App 390x844 and 354x760 in light/dark × zh/en.
+Record the brand and PNG path.
+Apply pixelGeometryThresholds and nativeFeelRubric. Missing verifiers, images
+or native checks remain unverified. Report a pass only after reviewing the evidence.
 
 ## Repository checks
 
 Run python3 scripts/validate_skills.py, python3 -m unittest discover -s tests
-and node --test from mugsun-skills. Keep 9 stack and 10 engineering skills.
+and node --test tests/*.test.mjs from mugsun-skills. Keep 10 stack and 10 engineering skills.

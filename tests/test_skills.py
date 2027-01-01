@@ -11,7 +11,7 @@ from runpy import run_path
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts/validate_skills.py"
 
 ROOT = SCRIPT.parents[1]
-STACK = "boot db cloud core pc ui app uniappx-sdk track".split()
+STACK = "autopilot boot db cloud core pc ui app uniappx-sdk track".split()
 ENGINEERING = "plan spec roadmap tdd debug patrol audit doc article commit".split()
 REQUIRED = '\nlicense: MIT\nmetadata:\n  author: mugsun\n  version: "2.0.0"\n  group: '
 
@@ -82,7 +82,7 @@ class SkillTests(unittest.TestCase):
         for value in ("a", "a # b", "'a: b'", "'a''b'", '"a: # b"', "|\n  a", ">-\n  a\n  b"):
             with self.subTest(description=value):
                 output = self.validate("name: mugsun-boot\ndescription: " + value, 0)
-                self.assertIn("validated 19 skills", output)
+                self.assertIn("validated 20 skills", output)
 
     def test_changelog_width_is_in_characters(self):
         fields = "name: mugsun-boot\ndescription: a"
@@ -347,7 +347,7 @@ class StackCatalogTests(unittest.TestCase):
 
     def test_stack_descriptions_and_references(self):
         frontmatter = run_path(str(SCRIPT))["frontmatter"]
-        limits = {"boot": (40, 6000), "db": (55, 6000), "cloud": (60, 4200),
+        limits = {"autopilot": (80, 6000), "boot": (40, 6000), "db": (55, 6000), "cloud": (60, 4200),
                   "core": (25, 6000), "pc": (72, 5000), "ui": (80, 4000),
                   "app": (65, 3600), "uniappx-sdk": (35, 6000), "track": (25, 6000)}
         reference_count = 0
