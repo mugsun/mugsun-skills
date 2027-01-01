@@ -29,7 +29,7 @@ ImportCandidates 来自 org.springframework.boot.context.annotation。测试要�
 
 ## 验收与故障分流
 
-在 Core 根目录用 JDK 21，按实际构件替换示例。测试至少包含变化的工具、BOM、Starter 和 i18n 消费者。保留管道的原始退出码。
+在 Core 根目录用 JDK 25，按实际构件替换示例。测试至少包含变化的工具、BOM、Starter 和 i18n 消费者。保留管道的原始退出码。
 
 ```sh
 mvn -B -pl mugsun-bom,mugsun-core-tool,mugsun-starter-i18n,mugsun-starter-idempotency -am test
