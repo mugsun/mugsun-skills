@@ -4,36 +4,46 @@
 
 ## [Unreleased]
 
+## [2.0.0]
+
+### 新增
+
+- 19 套 Agent Skills 分为两个可独立安装的 Claude Code 插件。
+  `mugsun-stack` 包含 9 套技术栈技能，`mugsun-engineering` 包含 10 套工程技能。
+- 新增 `mugsun-cloud`、`mugsun-core`、`mugsun-pc`、`mugsun-app`、
+  `mugsun-uniappx-sdk` 和 `mugsun-track`，分别覆盖微服务、公共库、管理台、
+  移动业务、原生插件和浏览器埋点。
+- 增加 `plugin.json`、Claude Code 市场清单和 `scripts/install.sh`。
+  支持按组、技能和工具选择目标，预演、复制、软链接或清理安装。
+- 巡检支持自动识别单仓、Boot、PC 和联检目标。新增 `--single-repo`，
+  单独检查 Git 暂存与未暂存差异。报告列出实际范围和未执行项。
+
 ### 变更
 
-- 升级 `mugsun-patrol`、`mugsun-audit`、`mugsun-tdd` 与 `mugsun-spec`：
-  - `run-patrol.sh` 探针 3 自动接入 `check-wild-buttons-ast`、跨栈 CDC 与
-    SAST，新增 `--with-ui-check`、`--with-pruning`、`--with-audit` 及
-    `--require-live`（fail-closed 禁降级跳过）；
-  - 下沉生成者/独立验收者分离、单根路由页、`tableKey` 后端正则、零硬编码
-    HEX 与 Playwright 反脆弱/小批量切片纪律。
-- 复盘 Android 16 真机 P0 崩溃与 49 项回归契约，升级四套核心技能：
-  - `mugsun-ui`：纠正 `==` 适用边界（禁混比键名/序号），补齐 `:style` 恒返
-    `{}`、Android 禁脚本 `transform` 叠 CSS 过渡、`@touchcancel` 必配对、
-    `354px` 窄屏与进离页崩溃日志实证；
-  - `mugsun-audit`：新增状态机异步 `seq`/快照锁、`@touchcancel`、正则
-    `lastIndex`、脱敏与蒸汽防闪退阻塞门禁，并将窄屏下探至 `354px` 与全仓横扫；
-  - `mugsun-tdd` / `mugsun-patrol`：新增对抗式边界四类必测清单与「发现 1 处
-    系统性缺陷即全仓横扫同类 + F0 契约沉淀」纪律。
-- 同步 `ms-ui` 版本基线至 `v1.1.3`，并在 `mugsun-ui` 补充 `revokeMsConsent()`
-  与 Android 16 真机安全区/手势避让说明。
-- 修复 `mugsun-db` 迁移转换与守卫说明：新增 `scripts/convert-new.py` 隔离转换
-  单份未发布 PG 迁移（防覆写已发布 SQL，支持合理大小写与次版本），同步主库六
-  目录与埋点库双目录、`ColumnCapacityGuardTest` 及 `--dry-run` 用法。
-- 加固 `mugsun-doc` 上游同步核验步骤：要求 `--json --require-all` 核对无漂移
-  与零 `git.errors`，并同步第 9 步为检查 `Docs CI` 内置 `deploy` 作业。
-- 升级 `mugsun-patrol` 巡检脚本与范围：探针 3 严守 `FAIL > SKIPPED > PASS`
-  fail-closed 纪律，修复 Bash 3.2 `set -u` 空参数兼容，取消 `mugsun-cloud`
-  排除并新增 `--all-repos` 全生态 10 仓门禁支持。
-- 在 `mugsun-audit` 下沉四道永久阻塞门禁：事务内禁存储/远程 I/O 与全库
-  Redis `SCAN`、六方言禁裸 `.forUpdate()`、反向中文异常 i18n、SDK 禁假桩放水。
+- **破坏性变更**。技能目录从仓库根迁至 `skills/`，`mugsun-design` 更名为
+  `mugsun-boot`。更新旧路径与软链接。安装新版时可用 `--prune-legacy` 清理旧名。
+- 入口改用双语描述和分组元数据。详细检查表放入 `references/`，工具放入
+  `scripts/`。计划与规格按目标技术栈分派，沿用已确认的范围与验收场景。
+- `validate_skills.py` 核对目录、元数据、参考链接、双插件覆盖及日志行宽。
+  CI 增加安装脚本语法和安装行为测试，按新路径检查转换器与巡检脚本。
+- `convert-new.py` 隔离转换单份未发布的主库 PG 迁移。`--dry-run` 预检五个目标，
+  `--strict` 拦截唯一条件丢失和 Oracle 空串默认值等风险。埋点迁移单独同步。
+- 巡检增加按钮、跨栈 CDC、扫描和浏览器检查。保留 `--with-ui-check`、
+  `--with-pruning`、`--with-audit`、`--require-live` 和跨仓 `--all-repos`。
+  失败优先于跳过。修复 Bash 3.2 空参数兼容性，保留审查和独立验收证据。
+- UI 更新至 `ms-ui` 1.1.4 基线，补充同意撤回、手势取消和 Android 真机验收。
+  测试和审查覆盖异步竞态、窄屏、事务内远程调用、多方言兼容与原生实现证据。
+- 官网同步区分提交前工作区检查与提交后日志差分。按 ID 复核截图与上游基线。
+  技术稿先验证隐私、事实、链接和资产，再按授权上传素材、发送草稿或发布。
 
-- 同步 `ms-ui` 版本基线至 `v1.1.2` 并保持 0 drift
+### 修复
+
+- 巡检仅清理带归属标记的旧日志。必查脚本缺失、扫描异常、菜单报告无效或
+  指定的浏览器验收无法执行时，报告会列出失败原因。
+- 新增主库迁移转换时校验工作区版本冲突，拒绝空白 SQL，回写失败时撤销本次新建文件。
+  提交检查区分主库 `V` 六目录与埋点库 `T` 双目录。
+- 镜像仅非强制同步 main 和 `v*` 标签，按字面值过滤日志。CI 使用 Python 标准库
+  校验脚本语法和技能 YAML 元数据，拒绝重复字段、空白描述与目录名不匹配的技能。
 
 ## [1.1.0] - 2026-12-30
 

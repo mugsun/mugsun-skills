@@ -9,203 +9,137 @@
 
   <h1>mugsun-skills</h1>
 
-  <p><strong>13 battle-tested Agent Skills for AI coding assistants on the Mugsun platform — planning, API specs, roadmaps, module design, 6-dialect migrations, uni-app x Vapor UI, Red-Green TDD, root-cause debugging, automated patrol, code review, bilingual docs, technical articles, and conventional commits.</strong></p>
+  <p><strong>v2.0.0 · 19 Agent Skills for the Mugsun stack and everyday engineering work.</strong></p>
 
   <p>
     <a href="https://github.com/mugsun/mugsun-skills/releases/latest"><img src="https://img.shields.io/github/v/release/mugsun/mugsun-skills?style=flat-square&color=1d84ff" alt="Release" /></a>
     <a href="https://github.com/mugsun/mugsun-skills/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/mugsun/mugsun-skills/ci.yml?branch=main&style=flat-square&label=CI" alt="CI" /></a>
-    <a href="https://agentskills.io"><img src="https://img.shields.io/badge/Agent%20Skills-13%20Skills-7C3AED?style=flat-square" alt="Agent Skills: 13 Skills" /></a>
+    <a href="https://agentskills.io"><img src="https://img.shields.io/badge/Agent%20Skills-19%20Skills-7C3AED?style=flat-square" alt="Agent Skills: 19 Skills" /></a>
     <a href="./LICENSE"><img src="https://img.shields.io/github/license/mugsun/mugsun-skills?style=flat-square&color=2ea44f" alt="License: MIT" /></a>
   </p>
 
   <p>
     <a href="./README.md">简体中文</a> · <strong>English</strong>
     &nbsp;&nbsp;|&nbsp;&nbsp;
-    <a href="#30-second-quick-start">Quick Start</a> ·
-    <a href="#13-skill-catalog">Skill Catalog</a> ·
+    <a href="#installation">Install</a> ·
+    <a href="#skill-catalog">Skill Catalog</a> ·
     <a href="https://mugsun.com/en/">Docs</a> ·
     <a href="https://gitee.com/mugsun/mugsun-skills">Gitee Mirror</a> ·
     <a href="./CHANGELOG.md">Changelog</a>
   </p>
 </div>
 
----
+## Installation
 
-## Why Structured Engineering Skills?
+Choose **mugsun-stack** for 9 implementation skills or **mugsun-engineering** for 10 workflow skills from planning through delivery. Pick one installation method below.
 
-On real enterprise Spring Boot 4, Vue 3, and multi-dialect SQL codebases, ad-hoc prompts routinely cause AI coding agents to skip design, stack speculative bug patches, write fake-green mocks, or break PostgreSQL/MySQL/Dameng/openGauss/Oracle/SQL Server compatibility.
+For example, ask “Write a spec for exporting work orders. Cover permissions, row visibility and acceptance cases. Stop at the spec.” Once `mugsun-spec` defines the contract, `mugsun-boot` can implement the monolith endpoint and `mugsun-pc` can add the admin action.
 
-`mugsun-skills` packages Mugsun's production engineering discipline into **13 composable [Agent Skills](https://agentskills.io)** wired directly into repository guard tests, mutation gates, and CI checks:
+### 1. npx skills
 
-| Common AI Agent Failure | Ad-hoc Prompting | With `mugsun-skills` |
-| --- | --- | --- |
-| **Coding before alignment** | Jumps straight into edits with mismatched APIs and permissions | `mugsun-plan` & `mugsun-spec` lock down scope, `R<T>` contracts, and permission codes before touching code |
-| **Breaking multi-dialect SQL** | Hits reserved words, drops `NOT NULL` in MySQL, or breaks Oracle empty strings | `mugsun-db` enforces same-number 6-dialect Flyway migrations, reserved-word bans, and `>= 255` secret/cipher widths backed by `SqlReservedWordGuardTest` |
-| **Patch stacking & fake-green tests** | Masks symptoms after guesses; bare `ObjectMapper` hides production serialization bugs | `mugsun-debug` enforces evidence-first tracing + a 2-round circuit breaker; `mugsun-tdd` requires real failing tests, production-parity Jackson, and critical-class mutation testing |
-| **Rubber-stamp reviews & silent regressions** | Vague feedback misses cross-tenant leaks or dark/mobile UI breakage | `mugsun-patrol` runs [`run-patrol.sh`](./mugsun-patrol/scripts/run-patrol.sh) to generate `PATROL_REPORT.md`; `mugsun-audit` grades findings (`file:line` + fix) across Blocker / Suggestion / Optional |
+Run this in your project root and select the agents and skills you need.
 
-### End-to-End Engineering Loop
-
-```mermaid
-flowchart LR
-    PLAN["1. Plan & Contract<br/>plan · spec · roadmap"]
-    DESIGN["2. Design & Migrations<br/>design · db · ui"]
-    BUILD["3. Build & Debug<br/>tdd · debug"]
-    SHIP["4. Patrol, Audit, Docs & Ship<br/>patrol · audit · doc · article · commit"]
-
-    PLAN -->|"approved plan & spec"| DESIGN
-    DESIGN -->|"schema & module skeleton"| BUILD
-    BUILD -->|"green tests & guards"| SHIP
-    SHIP -.->|"P0/P1 or blockers"| BUILD
+```sh
+npx skills add mugsun/mugsun-skills
 ```
 
-## 30-Second Quick Start
+### 2. Claude Code
 
-Each skill lives in its own folder containing a `SKILL.md` with YAML frontmatter — compatible with **Antigravity**, **Claude Code**, **Codex**, **Cursor**, **Trae**, **Qoder**, **Windsurf**, **Cline / Roo Code**, **HBuilderX Uni-Agent**, and any assistant supporting the [Agent Skills](https://agentskills.io) format.
+Add the [marketplace](./.claude-plugin/marketplace.json) once. Run either or both install commands.
 
-### 1. Clone and Install into Your Skill Folder
+```sh
+claude plugin marketplace add mugsun/mugsun-skills
+claude plugin install mugsun-stack@mugsun-skills
+claude plugin install mugsun-engineering@mugsun-skills
+```
 
-```bash
-# GitHub
+### 3. Local installer
+
+Clone the repository outside your project. Set `project` to the absolute path of an existing project. This example previews and then copies the ten engineering skills for Codex.
+
+```sh
 git clone https://github.com/mugsun/mugsun-skills.git
-
-# Gitee mirror (recommended in China mainland)
-git clone https://gitee.com/mugsun/mugsun-skills.git
-
-# Option A (macOS / Linux): Copy into your project skill folder (Claude Code example)
-mkdir -p your-project/.claude/skills
-cp -r mugsun-skills/mugsun-* your-project/.claude/skills/
-
-# Option B (macOS / Linux): Symlink for effortless updates via `git pull`
-mkdir -p your-project/.claude/skills
-for d in "$(pwd)"/mugsun-skills/mugsun-*; do
-  ln -sfn "$d" your-project/.claude/skills/"$(basename "$d")"
-done
+cd mugsun-skills
+project="/path/to/your-project"
+./scripts/install.sh --list
+./scripts/install.sh --project "$project" --group engineering --tool codex --dry-run
+./scripts/install.sh --project "$project" --group engineering --tool codex
 ```
 
-Windows PowerShell install (replace `.claude\skills` with your target tool path below):
+The examples below link the stack group for Claude Code, copy one skill for two tools, and preview removal of the engineering group.
 
-```powershell
-git clone https://gitee.com/mugsun/mugsun-skills.git
-New-Item -ItemType Directory -Force -Path "your-project\.claude\skills" | Out-Null
-Get-ChildItem -Directory "mugsun-skills\mugsun-*" | ForEach-Object {
-  Copy-Item -Recurse -Force $_.FullName -Destination "your-project\.claude\skills\"
-}
+```sh
+./scripts/install.sh --project "$project" --group stack --tool claude --symlink
+./scripts/install.sh --project "$project" --skill mugsun-db --tool codex --tool cursor
+./scripts/install.sh --project "$project" --group engineering --tool codex --clean --dry-run
 ```
 
-<details>
-<summary>Skill folder paths across AI coding assistants (swap target path as needed, or install a single skill)</summary>
+- The [installer](./scripts/install.sh) copies all skills to the project's `.agents/skills/` by default. Filter with `--group stack|engineering|all`. Both `--skill` and `--tool` are repeatable.
+- Codex and Antigravity share `.agents/skills/`. Claude Code uses `.claude/skills/` and HBuilderX uses `.hbuilderx/uni-agent/skills/`. See `./scripts/install.sh --help` for other tools or use `--target DIR` for an exact skills directory.
+- Rerun the copy command to update. With `--symlink`, keep the checkout in place and update the source. Back up local edits before replacing an installed skill.
+- `--clean` removes selected installations. For a symlink it removes only the link. Preview with `--dry-run` and remove that flag once you have checked the destinations.
 
-| AI Coding Assistant | Project Skill Folder | User / Global Skill Folder |
+## Migrating from v1 to v2
+
+All skills now live in [`skills/`](./skills/). Update script paths to `skills/<name>/scripts/…` and repoint old symlinks to the new directories under `skills/`. Replace `mugsun-design` with `mugsun-boot` in prompts and project rules for the monolith.
+
+```sh
+./scripts/install.sh --project "$project" --tool codex --skill mugsun-boot --prune-legacy --dry-run
+./scripts/install.sh --project "$project" --tool codex --skill mugsun-boot --prune-legacy
+```
+
+Use the original destination by adjusting `--tool` or supplying `--target`. This example installs the renamed skill before removing the legacy entry. Omit `--skill mugsun-boot` to refresh the full set. Both regular installs and `--clean` preserve the old name unless you specify `--prune-legacy`.
+
+## Skill Catalog
+
+### mugsun-stack · 9 skills
+
+| Skill | Example request | Scope and output |
 | --- | --- | --- |
-| **Antigravity** | `your-project/.agents/skills/` | `~/.gemini/antigravity/skills/` |
-| **Claude Code** | `your-project/.claude/skills/` | `~/.claude/skills/` |
-| **Codex** | `your-project/.agents/skills/` | `~/.agents/skills/` |
-| **Cursor** | `your-project/.cursor/skills/` | `~/.cursor/skills/` |
-| **Trae** | `your-project/.trae/skills/` | `~/.trae/skills/` |
-| **Qoder** | `your-project/.qoder/skills/` | `~/.qoder/skills/` |
-| **Windsurf** | `your-project/.windsurf/skills/` | `~/.windsurf/skills/` |
-| **Cline / Roo Code** | `your-project/.cline/skills/` (or `.roo/skills/`) | `~/.cline/skills/` (or `~/.roo/skills/`) |
-| **HBuilderX Uni-Agent** (for `mugsun-ui`) | `your-project/.hbuilderx/uni-agent/skills/` | — |
+| [mugsun-boot](./skills/mugsun-boot/SKILL.md) | Add work orders to the monolith | Entities, endpoints, tenant isolation, permissions and guard tests |
+| [mugsun-db](./skills/mugsun-db/SKILL.md) | Add a unique constraint | Flyway V migrations across six main database dialects or T migrations across two tracking dialects |
+| [mugsun-cloud](./skills/mugsun-cloud/SKILL.md) | Connect two microservices | Cell services, gateway routes and Spring 7 contracts |
+| [mugsun-core](./skills/mugsun-core/SKILL.md) | Maintain shared Java artifacts | BOM, utility library, Spring Boot 4 starters and Javadoc |
+| [mugsun-pc](./skills/mugsun-pc/SKILL.md) | Build an admin list and actions | Vue 3.5, Element Plus, routes and button permissions |
+| [mugsun-ui](./skills/mugsun-ui/SKILL.md) | Theme a mobile form | ms-ui components, tokens and validation in a uni-app x Vapor host |
+| [mugsun-app](./skills/mugsun-app/SKILL.md) | Use an existing scanner on an app screen | App routes, adapters, project skills and local MCP tools |
+| [mugsun-uniappx-sdk](./skills/mugsun-uniappx-sdk/SKILL.md) | Implement a native scanner bridge | UTS plugins, API snapshots and verification across five platforms |
+| [mugsun-track](./skills/mugsun-track/SKILL.md) | Capture browser clicks | Client SDK, consent and withdrawal, masking and replay |
 
-Need only one capability (for example, multi-dialect migrations or uni-app x UI)? Copy or symlink just the `mugsun-db` / `mugsun-ui` directory.
+### mugsun-engineering · 10 skills
 
-</details>
-
-### 2. Trigger Naturally — No Commands to Memorize
-
-Once installed, simply state your engineering goal and the assistant loads the right skill automatically:
-
-| What You Say | Skill Activated | What Happens |
+| Skill | Example request | Scope and output |
 | --- | --- | --- |
-| "Write a spec first to pin down the ticket API contract and schema changes" | `mugsun-spec` | Confirms scope, permission codes, `R<T>` payloads, and acceptance scenarios before any code is written |
-| "Add an encrypted column across all 6 Flyway dialects" | `mugsun-db` | Verifies released hashes and generates synced 6-dialect SQL respecting reserved words & `>= 255` widths |
-| "Debug intermittent 401s on login, then fix with TDD" | `mugsun-debug` → `mugsun-tdd` | Reproduces with live evidence (2-round breaker), writes a real failing test first, then implements & hardens |
-| "Run health patrol and clear P0 items with dual review" | `mugsun-patrol` + `mugsun-roadmap` | Executes deterministic probes into `PATROL_REPORT.md` and fixes P0s with independent read-only review |
-| "Build a dark-mode mobile form page with ms-ui validation" | `mugsun-ui` | Looks up exact APIs in `llms-index.json`, enforces Vapor style isolation 2.0, and runs `ms-ui-doctor` |
-| "Write a WeChat & Juejin deep-dive article on our 6-dialect migration benchmarks" | `mugsun-article` | Collects live evidence, exports `@2x` Mermaid diagrams & real browser screenshots, and runs pre-publish privacy/link checks |
-| "Code review these commits — can we merge to main?" | `mugsun-audit` | Read-only check against layering, tenant isolation, multi-dialect SQL, and security gates |
+| [mugsun-plan](./skills/mugsun-plan/SKILL.md) | Plan this session | Scope, dependencies, checks and completion criteria |
+| [mugsun-spec](./skills/mugsun-spec/SKILL.md) | Specify an export API | Contracts, data rules, permissions and numbered acceptance cases |
+| [mugsun-roadmap](./skills/mugsun-roadmap/SKILL.md) | Resume a milestone | Reconciled progress, blockers and the next action in the roadmap |
+| [mugsun-tdd](./skills/mugsun-tdd/SKILL.md) | Lock in a known fix with TDD | Failing assertion, minimal fix and rerun after refactoring |
+| [mugsun-debug](./skills/mugsun-debug/SKILL.md) | Diagnose intermittent login failures | Reproduction steps, first divergence and evidence of the cause |
+| [mugsun-patrol](./skills/mugsun-patrol/SKILL.md) | Check project health | Targeted probes and a report with priorities and skipped checks |
+| [mugsun-audit](./skills/mugsun-audit/SKILL.md) | Review a change without editing it | File and line findings, blockers, evidence gaps and a merge recommendation |
+| [mugsun-doc](./skills/mugsun-doc/SKILL.md) | Sync the website and English guides | Pages, navigation, screenshot IDs and upstream baseline checks |
+| [mugsun-article](./skills/mugsun-article/SKILL.md) | Turn a benchmark into an article | Evidence, Markdown, optional channel exports and prepublication checks |
+| [mugsun-commit](./skills/mugsun-commit/SKILL.md) | Commit locally | Staged scope, changelog, commit message and separate authorization for a push |
 
-### 3. Sample Structured Output (`mugsun-audit`)
+## Progressive disclosure
 
-Translated below for illustration (the skill itself outputs in Simplified Chinese):
+Agents select a skill from its bilingual description and read the workflow in `SKILL.md`. They open files in `references/` for detailed checks and run tools in `scripts/` only when needed. Keep the entire skill directory together when installing.
 
-```text
-Verdict: merge after changes (reviewed SHA: abc1234..def5678)
+- The [migration converter](./skills/mugsun-db/scripts/convert-new.py) accepts `--dry-run` to preview a single unreleased main database migration. Tracking migrations have their own sequence and require manual alignment across PostgreSQL and MySQL.
+- The [patrol runner](./skills/mugsun-patrol/scripts/run-patrol.sh) needs Bash, Node.js and Git. `--single-repo` checks staged and unstaged Git diffs only. Set `MUGSUN_ROOT` to the target project when using a source checkout or symlink. See the [probe guide](./skills/mugsun-patrol/references/probes.md) for full integration prerequisites.
 
-Blockers
-- B1 src/xxx/Foo.java:42 Cross-tenant query is not wrapped in TenantContext.ignore. Fix: ...
+### Sources of truth (SSOT)
 
-Suggestions
-- S1 ...
+Check the target repository's `AGENTS.md`, source, installed versions and tests. Each project owns its implementation and local rules.
 
-Optional
-- O1 ...
-
-Needs security review: yes / no (reason)
-```
-
-## 13-Skill Catalog
-
-Organized by lifecycle stage — every skill works standalone or hands off cleanly to the next stage:
-
-| Stage | Skill | Scope & Guardrails | Example Prompts |
-| --- | --- | --- | --- |
-| **Plan & Contract** | [mugsun-plan](./mugsun-plan/SKILL.md) | Breaks a request into an executable plan with real verification commands from the target repo; writes zero code until approved | "make a plan", "break this into tasks" |
-| **Plan & Contract** | [mugsun-spec](./mugsun-spec/SKILL.md) | Authors and versions a spec (background, scope, `R<T>` API contract, schema delta, acceptance scenarios) before handing off to implementation | "write a spec", "pin down the API contract" |
-| **Plan & Contract** | [mugsun-roadmap](./mugsun-roadmap/SKILL.md) | Splits large goals into milestones in a single progress file (`ROADMAP.md` / `PATROL_REPORT.md`) with subagent isolation and dual review | "make a roadmap", "pick up where we left off" |
-| **Design & Data** | [mugsun-design](./mugsun-design/SKILL.md) | Designs new `mugsun-boot` modules end-to-end: `BaseEntity`, Mapper, Service, `@SaCheckPermission` Controller + `sys_menu` seeds, tenant/`@DataScope`, and 4-state PC UI | "new module", "add a business table", "design CRUD" |
-| **Design & Data** | [mugsun-db](./mugsun-db/SKILL.md) | Same-number 6-dialect Flyway migrations (PostgreSQL, MySQL, Dameng, openGauss, Oracle, SQL Server), reserved-word bans, Oracle empty-string safety, `>= 255` cipher widths, and tenant unique keys | "write a migration", "add a column", "multi-dialect SQL" |
-| **Design & Data** | [mugsun-ui](./mugsun-ui/SKILL.md) | `uni-app x` Vapor 5-platform UI development (`ms-ui` 137 core + 9 optional packs): theme/dark tokens, privacy consent gate, zero-dep charts, and `ms-ui-doctor` verification | "build a page with ms-ui", "uni-app x Vapor dark mode" |
-| **Build & Debug** | [mugsun-tdd](./mugsun-tdd/SKILL.md) | Strict Red-Green-Refactor discipline: verified failing test before implementation, production-parity Jackson, and PITest 100% / StrykerJS 90% mutation gates on critical classes | "use TDD", "write the test first", "add unit tests" |
-| **Build & Debug** | [mugsun-debug](./mugsun-debug/SKILL.md) | Evidence-first root-cause debugging: mock-free reproduction, multi-layer boundary checks, backward tracing, single-hypothesis testing, and a 2-round retry circuit breaker | "debug this", "why is it failing", "find root cause" |
-| **Patrol & Ship** | [mugsun-patrol](./mugsun-patrol/SKILL.md) | Ships [`run-patrol.sh`](./mugsun-patrol/scripts/run-patrol.sh) deterministic health radar (backend guards, contracts, frontend static/unit checks, live smoke & menu patrol into `PATROL_REPORT.md`) with bounded P0/P1/P2 repair | "run patrol", "find issues", "clear P0s" |
-| **Patrol & Ship** | [mugsun-doc](./mugsun-doc/SKILL.md) | Updates Chinese and English pages on `mugsun.com` in the same commit, verifying config keys/defaults against code plus build and line-width gates | "update docs", "sync English docs" |
-| **Patrol & Ship** | [mugsun-article](./mugsun-article/SKILL.md) | Evidence-first technical articles for WeChat, Juejin, Zhihu & VitePress: zero hallucinated metrics, headless Chrome screenshots, `@2x` Mermaid exports, and privacy/link gates | "write a tech article", "publish to WeChat/Juejin" |
-| **Patrol & Ship** | [mugsun-audit](./mugsun-audit/SKILL.md) | Read-only 3-tier code review (Blocker / Suggestion / Optional with `file:line` & fix) covering dependency ROI, `@Autowired` multi-constructor safety, tenant isolation, 6-dialect SQL, and clean-comment gates | "code review", "can we merge this" |
-| **Patrol & Ship** | [mugsun-commit](./mugsun-commit/SKILL.md) | Writes Conventional Commits, updates `CHANGELOG.md` (`<= 80` chars/line), checks immutable migrations, and enforces full-refspec CI-green pushes | "commit", "write commit message", "update CHANGELOG" |
-
-## Skill Anatomy & Boundaries
-
-<details>
-<summary>Inspect the uniform 6-section <code>SKILL.md</code> anatomy (easy to adapt to your own repos)</summary>
-
-Every `SKILL.md` follows a uniform 6-section structure so agents consistently recognize scope, guardrails, and output contracts:
-
-| Section | Purpose |
+| Source | Ownership |
 | --- | --- |
-| **触发词 (Triggers)** | Natural-language cues that activate the skill and disambiguate adjacent skills |
-| **必问参数 (Required Inputs)** | Prerequisites to confirm before starting (skipped if already clear in context) |
-| **默认值** / **默认值与自动化守卫** (Defaults & Gates; `mugsun-db` uses the latter) | Standing engineering conventions, hard invariants, and linked CI guard tests |
-| **不适用于 (Out of Scope)** | Explicit boundaries and handoff targets to prevent role drift |
-| **步骤 (Steps)** | Ordered, verifiable execution checklist with failure circuit breakers |
-| **产出 (Deliverables)** | Concrete artifacts and structured sign-off formats |
+| [mugsun-uniappx-ui](https://github.com/mugsun/mugsun-uniappx-ui) | Owns component implementations, types, demos and releases. Use `mugsun-ui` in the host app and confirm APIs against the installed `web-types.json` and declarations. |
+| `mugsun-app` | Owns app screens, adapters, MCP tools and seven local `mugsun-app-*` skills. This repository ships only the unsuffixed router. Installation and cleanup preserve the app's own skills. |
+| [mugsun-core](https://github.com/mugsun/mugsun-core) | Owns the BOM, utilities, starter APIs and versions. [mugsun-boot](https://github.com/mugsun/mugsun-boot) owns monolith business logic. The `mugsun-start` catalog defines scaffold choices. |
 
-</details>
+See [mugsun-pc](https://github.com/mugsun/mugsun-pc) for the admin console and [mugsun-track](https://github.com/mugsun/mugsun-track) for browser analytics. [mugsun-docs](https://github.com/mugsun/mugsun-docs) maintains the website and bilingual guides.
 
-- **Precedence with `AGENTS.md`**: These skills encode cross-repository workflows. Each Mugsun repository's root `AGENTS.md` is more specific and **always wins when the two differ**.
-- **Mobile companion skills & AI indexes**: `mugsun-app` ships 7 repo-local skills under `mugsun-app/.agents/skills/` (including Vapor guardrails `mugsun-app-vapor-redlines`, page/CRUD scaffolds, store compliance, and addon management) plus a local MCP server; `mugsun-uniappx-ui` ships `LLM.md` and `web-types.json` for component lookup.
-- **Current scope**:
-  - Skill bodies are authored in Simplified Chinese; modern AI coding assistants read and execute them reliably whether prompted in English or Chinese.
-  - Conventions are tailored to the Mugsun stack (Spring Boot 4, MyBatis-Flex, 6-dialect Flyway, Vue 3 + Element Plus, VitePress 2). Feel free to fork the 6-section pattern for your own stack.
+## Contributing and license
 
-## Mugsun Ecosystem
-
-| Repository | Version | Role |
-| --- | --- | --- |
-| [mugsun-boot](https://github.com/mugsun/mugsun-boot) | `v1.1.0` | Modular Spring Boot 4 backend (RBAC, multi-tenancy, workflow, analytics, GIS, AI, 6 SQL dialects) |
-| [mugsun-pc](https://github.com/mugsun/mugsun-pc) | `v1.1.0` | Vue 3.5 + Vite 7 + Element Plus admin console with dynamic permissions and light/dark themes |
-| [mugsun-core](https://github.com/mugsun/mugsun-core) | `v1.1.0` | Maven Central foundation (BOM + zero-Spring core tool + 17 Spring Boot 4 starters) |
-| [mugsun-track](https://github.com/mugsun/mugsun-track) | `v1.0.0` | Self-hosted browser analytics SDK (`@mugsun/track-web`: events, Web Vitals, errors & replay) |
-| [mugsun-uniappx-ui](https://github.com/mugsun/mugsun-uniappx-ui) | `v1.1.3` | Native uni-app x Vapor UI library for 5 platforms (151 components + 9 scene templates) |
-| `mugsun-app` | `v1.1.0` | Cross-platform uni-app x Vapor mobile app starter (12-page shell, 20 hooks, 7 repo skills & local MCP) |
-| [mugsun-docs](https://github.com/mugsun/mugsun-docs) | `v1.1.0` | Bilingual documentation site [mugsun.com](https://mugsun.com/en/) & `llms.txt` source |
-| **[mugsun-skills](https://github.com/mugsun/mugsun-skills)** | **`v1.1.0`** | **13 Agent Skills for AI coding workflows (planning, design, SQL migrations, Vapor UI, TDD, patrol, articles & review)** |
-
-> ⭐ **100% MIT open source — no paywalls, no encrypted bundles.** If these skills make your AI coding agents sharper and save your team rework, give the repository a **Star** or open an [Issue](https://github.com/mugsun/mugsun-skills/issues) with feedback and ideas.
-
-## Contributing & License
-
-- Before editing a skill, verify every convention against the target repository's current code and `AGENTS.md` — never document unimplemented rules. Read [CONTRIBUTING.md](./CONTRIBUTING.md) ([English](https://github.com/mugsun/.github/blob/main/CONTRIBUTING_EN.md)) before opening a PR, and see [CHANGELOG.md](./CHANGELOG.md) for release history.
-- Report security vulnerabilities privately via [SECURITY.md](./SECURITY.md) — never open a public issue.
-- Released under the [MIT License](./LICENSE).
+Read the [contribution guide](./CONTRIBUTING.md) and record user-visible changes in the [changelog](./CHANGELOG.md). Report security issues privately through the [security policy](./SECURITY.md). This project uses the [MIT license](./LICENSE).

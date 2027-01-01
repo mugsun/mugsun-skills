@@ -1,0 +1,48 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "mugsun-skills",
+  "owner": {
+    "name": "mugsun"
+  },
+  "metadata": {
+    "description": "Mugsun stack and engineering skills for coding agents.",
+    "version": "2.0.0"
+  },
+  "plugins": [
+    {
+      "name": "mugsun-stack",
+      "description": "Mugsun backend, database, cloud, Java libraries, desktop, mobile, UTS SDK and browser analytics.",
+      "source": "./",
+      "strict": false,
+      "skills": [
+        "./skills/mugsun-boot",
+        "./skills/mugsun-db",
+        "./skills/mugsun-cloud",
+        "./skills/mugsun-core",
+        "./skills/mugsun-pc",
+        "./skills/mugsun-ui",
+        "./skills/mugsun-app",
+        "./skills/mugsun-uniappx-sdk",
+        "./skills/mugsun-track"
+      ]
+    },
+    {
+      "name": "mugsun-engineering",
+      "description": "Mugsun engineering workflows from planning to testing, review and delivery.",
+      "source": "./",
+      "strict": false,
+      "skills": [
+        "./skills/mugsun-plan",
+        "./skills/mugsun-spec",
+        "./skills/mugsun-roadmap",
+        "./skills/mugsun-tdd",
+        "./skills/mugsun-debug",
+        "./skills/mugsun-patrol",
+        "./skills/mugsun-audit",
+        "./skills/mugsun-doc",
+        "./skills/mugsun-article",
+        "./skills/mugsun-commit"
+      ]
+    }
+  ]
+}

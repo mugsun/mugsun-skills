@@ -27,50 +27,27 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Check patrol script shell syntax
+      - name: Check installer and patrol shell syntax
         run: |
           set -euo pipefail
-          bash -n mugsun-patrol/scripts/run-patrol.sh
-      - name: Validate SKILL.md frontmatter & CHANGELOG width
+          test -x scripts/install.sh
+          bash -n scripts/install.sh
+          bash -n skills/mugsun-patrol/scripts/run-patrol.sh
+      - name: Check Python syntax
         run: |
-          set -euo pipefail
-          python3 - <<'PY'
+          python3 -IBS - <<'PY'
+          import ast
           from pathlib import Path
-          import sys
 
-          errors = []
-          skill_dirs = sorted(p for p in Path('.').glob('mugsun-*') if p.is_dir())
-          if not skill_dirs:
-              errors.append('没有找到任何 mugsun-* 技能目录')
-          for skill_dir in skill_dirs:
-              skill_md = skill_dir / 'SKILL.md'
-              if not skill_md.is_file():
-                  errors.append(f'{skill_dir}: 缺少 SKILL.md')
-                  continue
-              text = skill_md.read_text(encoding='utf-8')
-              parts = text.split('---\n', 2)
-              if not text.startswith('---\n') or len(parts) < 3:
-                  errors.append(f'{skill_md}: 缺少 YAML frontmatter')
-                  continue
-              fm = parts[1]
-              if f'name: {skill_dir.name}' not in fm.splitlines():
-                  errors.append(f'{skill_md}: frontmatter 缺少匹配的 name: {skill_dir.name}')
-              if not any(line.startswith('description: ') and len(line) > len('description: ') for line in fm.splitlines()):
-                  errors.append(f'{skill_md}: frontmatter 缺少 description')
-
-          changelog = Path('CHANGELOG.md')
-          if not changelog.is_file():
-              errors.append('缺少 CHANGELOG.md')
-          else:
-              for idx, line in enumerate(changelog.read_text(encoding='utf-8').splitlines(), 1):
-                  if len(line) > 80:
-                      errors.append(f'CHANGELOG.md:{idx}: 超过 80 字符 ({len(line)})')
-
-          if errors:
-              print('\n'.join(errors), file=sys.stderr)
-              sys.exit(1)
-          print(f'validated {len(skill_dirs)} skills and CHANGELOG.md')
+          scripts = [Path('skills/mugsun-db/scripts/convert-new.py'), *sorted(Path('scripts').glob('*.py'))]
+          for script in [*scripts, *sorted(Path('tests').glob('*.py'))]:
+              ast.parse(script.read_text(encoding='utf-8'), filename=str(script))
+              print(f'AST OK: {script}')
           PY
+      - name: Validate skills, manifests and CHANGELOG width
+        run: python3 -IBS scripts/validate_skills.py
+      - name: Test installer, metadata, patrol, converter and workflows
+        run: python3 -B -S -m unittest discover -s tests -v
 
   gitleaks:
     name: gitleaks (full history)

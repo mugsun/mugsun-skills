@@ -1,0 +1,9 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "mugsun-skills",
+  "version": "2.0.0",
+  "description": "Mugsun stack and engineering skills for coding agents.",
+  "author": {
+    "name": "mugsun"
+  }
+}
