@@ -79,6 +79,26 @@ The examples below link the stack group for Claude Code, copy one skill for two 
 - Rerun the copy command to update. With `--symlink`, keep the checkout in place and update the source. Back up local edits before replacing an installed skill.
 - `--clean` removes selected installations. For a symlink it removes only the link. Preview with `--dry-run` and remove that flag once you have checked the destinations.
 
+## Harness v3.0
+
+The [unified MCP server](./mcp/mugsun-mcp-server.mjs) exposes eight tools over stdio. Start it with `node mcp/mugsun-mcp-server.mjs` from this checkout using Node.js 22. Follow the Golden Path for a new feature.
+
+1. Discover projects with `mugsun_inspect_workspace`. Use `mugsun_list_recipes` and `mugsun_get_recipe` to choose from [eight recipes](./mcp/recipes.mjs).
+2. Check migration versions, icons and component contracts with `mugsun_inspect_boot_contracts`, `mugsun_inspect_pc_catalog` and `mugsun_inspect_ui_component` as needed.
+3. Preview Boot, PC and mobile files with `mugsun_scaffold_feature` or the [scaffolder CLI](./scripts/mugsun-scaffold.mjs). After review, replace `--dry-run` with `--apply` to write files. Run `mugsun_check_file` on each file.
+
+```sh
+./scripts/install.sh --project "$project" --group stack --with-mcp --with-hooks --dry-run
+node scripts/mugsun-scaffold.mjs --list-recipes
+node scripts/mugsun-scaffold.mjs --name purchase-order --out "$project" --dry-run --json
+node scripts/post-edit-guard.mjs --file "$project/s1.vue" --strict
+python3 -IBS skills/mugsun-db/scripts/convert-new.py --check-file "$project/s1.sql" --dialect auto --json
+```
+
+The installer flags work independently. Remove `--dry-run` from the install command to merge the project’s `.mcp.json` and `.claude/hooks.json`. Keep this checkout in place. Substitute your files for the examples. The [post-edit hook](./hooks/hooks.json) checks only the edited file and reports findings immediately. Use `--strict` to exit 1 on findings.
+
+The [token-stream SQL parser](./skills/mugsun-db/scripts/convert-new.py) works outside Git. It skips comments and dollar-quoted bodies, checks reserved names, soft-delete filters and Oracle empty defaults, and infers the dialect from migration directories. Override with `pg|mysql|dm|oracle|sqlserver|opengauss`. The example uses only the standard library. Regular Python runs can also use the optional `sqlglot` backend.
+
 ## Migrating from v1 to v2
 
 All skills now live in [`skills/`](./skills/). Update script paths to `skills/<name>/scripts/…` and repoint old symlinks to the new directories under `skills/`. Replace `mugsun-design` with `mugsun-boot` in prompts and project rules for the monolith.

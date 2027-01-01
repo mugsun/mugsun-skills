@@ -1,6 +1,8 @@
 """Exercise the real Bash installer in isolated project directories."""
 
+import json
 import os
+import shlex
 import shutil
 import subprocess
 import tempfile
@@ -40,6 +42,60 @@ class InstallTests(unittest.TestCase):
         lines = self.install("--dry-run", "--tool", "all", "--skill", "mugsun-db")
         self.assertEqual(len(lines), 9)
         self.assertEqual(list(self.project.iterdir()), [])
+
+    def test_harness_opt_ins_and_dry_run(self):
+        help_text = "\n".join(self.install("--help"))
+        for flag, relative in (("--with-mcp", ".mcp.json"), ("--with-hooks", ".claude/hooks.json")):
+            self.assertIn(flag, help_text)
+            project = self.project / ("s1 " + flag)
+            args = ("--project", project, "--skill", "mugsun-db", flag)
+            path = project / relative
+            self.assertTrue(any(str(path) in line for line in self.install(*args, "--dry-run")))
+            self.assertFalse(project.exists())
+            self.install(*args)
+            self.assertEqual(list(project.rglob("*.json")), [path])
+            config = json.loads(path.read_text())
+            if flag == "--with-mcp":
+                self.assertEqual(config["mcpServers"]["mugsun"], {
+                    "command": "node", "args": [str(ROOT / "mcp/mugsun-mcp-server.mjs")]})
+            else:
+                event, = config["hooks"]["PostToolUse"]
+                self.assertEqual(event["matcher"], "Write|Edit|MultiEdit")
+                self.assertEqual(shlex.split(event["hooks"][0]["command"]),
+                                 ["node", str(ROOT / "scripts/post-edit-guard.mjs")])
+
+    def test_harness_preserves_existing_entries_and_is_idempotent(self):
+        args = ("--with-mcp", "--with-hooks", "--skill", "mugsun-db")
+        mcp = self.project / ".mcp.json"
+        hooks = self.project / ".claude/hooks.json"
+        hooks.parent.mkdir()
+        mcp.write_text('{"mcpServers":{"s1":{"command":"v1"}}}')
+        hooks.write_text('{"hooks":{"PostToolUse":[{"matcher":"s1"}]}}')
+        for _ in range(2):
+            self.install(*args)
+            entries = json.loads(mcp.read_text())["mcpServers"]
+            self.assertEqual(set(entries), {"s1", "mugsun"})
+            self.assertEqual(entries["s1"], {"command": "v1"})
+            events = json.loads(hooks.read_text())["hooks"]["PostToolUse"]
+            self.assertEqual(len(events), 2)
+            self.assertEqual(events[0], {"matcher": "s1"})
+        self.install(*args, "--clean")
+        self.assertEqual(set(json.loads(mcp.read_text())["mcpServers"]), {"s1"})
+        self.assertEqual(json.loads(hooks.read_text())["hooks"]["PostToolUse"], [{"matcher": "s1"}])
+
+    def test_harness_rejects_links_and_invalid_json_before_install(self):
+        args = ("--with-mcp", "--with-hooks", "--skill", "mugsun-db")
+        mcp = self.project / ".mcp.json"
+        folder = self.project / ".claude"
+        for path in (mcp, folder):
+            path.symlink_to(self.project / "s1")
+            self.install(*args, expected=2)
+            path.unlink()
+        folder.mkdir()
+        (folder / "hooks.json").write_text("{")
+        self.install(*args, expected=2)
+        self.assertFalse(mcp.exists())
+        self.assertFalse(self.target.exists())
 
     def test_list_ignores_linked_tool_directory(self):
         linked = self.project / "linked"

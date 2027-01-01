@@ -79,6 +79,26 @@ project="/path/to/your-project"
 - 复制安装更新时重跑原命令。使用 `--symlink` 时保留源码目录，更新源码即可。重装会替换同名技能，请先备份本地修改。
 - `--clean` 删除所选的已安装技能，遇到软链接只移除链接。先用 `--dry-run` 检查目标，确认后去掉该选项执行。
 
+## Harness v3.0
+
+[统一 MCP 服务](./mcp/mugsun-mcp-server.mjs) 通过 stdio 提供 8 个工具。使用 Node.js 22，在仓库根目录启动 `node mcp/mugsun-mcp-server.mjs`。Golden Path 工作流如下。
+
+1. 用 `mugsun_inspect_workspace` 确认项目，再用 `mugsun_list_recipes`、`mugsun_get_recipe` 从 [8 个配方](./mcp/recipes.mjs) 中选取场景。
+2. 按需用 `mugsun_inspect_boot_contracts`、`mugsun_inspect_pc_catalog`、`mugsun_inspect_ui_component` 核对迁移版本、图标和组件契约。
+3. 用 `mugsun_scaffold_feature` 或 [脚手架 CLI](./scripts/mugsun-scaffold.mjs) 预览 Boot、PC 和移动端文件。复核后把 `--dry-run` 换成 `--apply` 才会写入。逐个文件运行 `mugsun_check_file`。
+
+```sh
+./scripts/install.sh --project "$project" --group stack --with-mcp --with-hooks --dry-run
+node scripts/mugsun-scaffold.mjs --list-recipes
+node scripts/mugsun-scaffold.mjs --name purchase-order --out "$project" --dry-run --json
+node scripts/post-edit-guard.mjs --file "$project/s1.vue" --strict
+python3 -IBS skills/mugsun-db/scripts/convert-new.py --check-file "$project/s1.sql" --dialect auto --json
+```
+
+安装选项可单独使用。去掉安装命令中的 `--dry-run` 会合并项目的 `.mcp.json` 和 `.claude/hooks.json`，请保留本仓库目录。将示例文件名换为实际文件。[编辑后检查](./hooks/hooks.json) 只检查刚写入的文件，默认仅提示，`--strict` 遇到问题返回 1。
+
+[SQL 词法与语句解析器](./skills/mugsun-db/scripts/convert-new.py) 无需 Git，能跳过注释和美元引号块，检查保留字、软删除唯一索引和 Oracle 空串。自动按迁移目录选择方言，也可指定 `pg|mysql|dm|oracle|sqlserver|opengauss`。上例只用标准库，普通 Python 环境可选装 `sqlglot`。
+
 ## 从 v1 迁移到 v2
 
 所有技能已迁入 [`skills/`](./skills/)。把旧脚本路径改为 `skills/<name>/scripts/…`，把旧软链接重新指向 `skills/` 下的新目录。单体后端技能 `mugsun-design` 更名为 `mugsun-boot`，请同步更新提示词与项目规则。

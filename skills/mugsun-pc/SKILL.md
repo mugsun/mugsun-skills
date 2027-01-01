@@ -11,10 +11,11 @@ metadata:
 
 # mugsun-pc 管理台开发
 
-在仓库根目录工作。先读本仓 `AGENTS.md` 和任务涉及的生产页面，按当前源码核对约定。
-以 `package.json` 的 `packageManager` 为准，使用 pnpm，Node ≥ 22.13。
+在仓库根目录读本仓 `AGENTS.md` 和生产页面，按源码核对约定。
+按 `package.json` 的 `packageManager` 用 pnpm，Node ≥ 22.13。
 390px 管理台仍归这里。应用页交 `mugsun-app`，移动组件交 `mugsun-ui`，单体接口交 `mugsun-boot`，迁移交 `mugsun-db`。
-跨端需求先核对接口与菜单权限契约，在本仓只交付 PC 部分。
+跨端先对齐接口与菜单权限，只交付 PC 部分。
+Harness v3.0 MCP Golden Path · `mugsun_inspect_workspace` → `mugsun_get_recipe` → 按需查 `mugsun_inspect_boot_contracts`、`mugsun_inspect_pc_catalog`、`mugsun_inspect_ui_component` → `mugsun_scaffold_feature` 预览 → `mugsun_check_file` 逐文件复核。
 
 ## 按任务选读
 
@@ -51,7 +52,7 @@ metadata:
 
 ## 验证顺序
 
-在仓库根目录运行下列命令，按退出码和断言结果逐项验收。
+在仓库根目录按退出码和断言逐项验收。
 把示例 `param` 换为实际改动范围，额外纳入变动的 API、单测和模块路径。先生成声明再调用 ESLint。
 
 ```sh

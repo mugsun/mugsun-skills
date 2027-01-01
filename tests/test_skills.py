@@ -28,6 +28,11 @@ class SkillTests(unittest.TestCase):
         self.market = self.root / ".claude-plugin/marketplace.json"
         self.market.parent.mkdir()
         self.plugin.write_bytes((ROOT / "plugin.json").read_bytes())
+        for relative in (".mcp.json", "hooks/hooks.json", "mcp/mugsun-mcp-server.mjs",
+                         "scripts/post-edit-guard.mjs"):
+            target = self.root / relative
+            target.parent.mkdir(exist_ok=True)
+            target.write_bytes((ROOT / relative).read_bytes())
         self.data = json.loads((ROOT / ".claude-plugin/marketplace.json").read_text())
         self.groups = {entry["name"]: entry for entry in self.data["plugins"]}
         for group, names in (("stack", STACK), ("engineering", ENGINEERING)):
@@ -240,6 +245,64 @@ metadata:
                 self.plugin.write_text(json.dumps(plugin))
                 self.assertIn("author", self.validate(self.fields))
 
+    def test_harness_missing_and_malformed_files(self):
+        for relative in (".mcp.json", "hooks/hooks.json", "mcp/mugsun-mcp-server.mjs",
+                         "scripts/post-edit-guard.mjs"):
+            with self.subTest(path=relative):
+                file = self.root / relative
+                saved = file.rename(file.with_suffix(".bak"))
+                self.assertIn(relative, self.validate(self.fields))
+                file.symlink_to(saved)
+                self.assertIn(relative, self.validate(self.fields))
+                file.unlink()
+                if file.suffix == ".json":
+                    for text in ("{", "[]", "{}", '{"hooks":{"PostToolUse":[]}}',
+                                 '{"mcpServers":{"mugsun":{}}}'):
+                        file.write_text(text)
+                        self.assertIn(relative, self.validate(self.fields))
+                saved.replace(file)
+
+    def test_harness_paths_commands_and_linked_parents(self):
+        original = json.loads(self.plugin.read_text())
+        for field in ("hooks", "mcpServers"):
+            for path in ("../v1", "./v1/../s1", "/v1", None):
+                self.plugin.write_text(json.dumps({**original, field: path}))
+                self.assertIn(field, self.validate(self.fields))
+        self.plugin.write_text(json.dumps(original))
+        for relative, old in ((".mcp.json", "mugsun-mcp-server.mjs"),
+                              (".mcp.json", "node"), ("hooks/hooks.json", "post-edit-guard.mjs"),
+                              ("hooks/hooks.json", "Write|Edit|MultiEdit")):
+            file = self.root / relative
+            source = file.read_text()
+            file.write_text(source.replace(old, "s1"))
+            self.assertIn(relative, self.validate(self.fields))
+            file.write_text(source)
+        config = self.root / ".mcp.json"
+        original_config = config.read_text()
+        entry = "${CLAUDE_PLUGIN_ROOT}/mcp/mugsun-mcp-server.mjs"
+        self.assertIn(entry, original_config)
+        for invalid in ("./mcp/mugsun-mcp-server.mjs", "${CLAUDE_PLUGIN_ROOT}/../s1", "${CLAUDE_PLUGIN_ROOT}/missing"):
+            config.write_text(original_config.replace(entry, invalid))
+            self.assertIn(".mcp.json", self.validate(self.fields))
+        config.write_text(original_config)
+        server = self.root / "mcp/mugsun-mcp-server.mjs"
+        saved_server = server.rename(server.with_suffix(".saved"))
+        self.assertIn("文件缺失", self.validate(self.fields))
+        server.symlink_to(saved_server)
+        self.assertIn("符号链接", self.validate(self.fields))
+        server.unlink()
+        saved_server.rename(server)
+        for name in ("hooks", "scripts", "mcp"):
+            folder = self.root / name
+            saved = folder.rename(folder.with_name(name + "-v1"))
+            folder.symlink_to(saved, target_is_directory=True)
+            self.assertIn("符号链接", self.validate(self.fields))
+            folder.unlink()
+            saved.rename(folder)
+        self.groups["mugsun-stack"].pop("hooks")
+        self.save_market()
+        self.assertIn("hooks", self.validate(self.fields))
+
     def test_invalid_manifests(self):
         for file in (self.plugin, self.market):
             saved = file.read_bytes()
@@ -265,10 +328,27 @@ metadata:
 
 
 class StackCatalogTests(unittest.TestCase):
+    def test_ui_115_harness_contract(self):
+        ui = ROOT / "skills" / "mugsun-ui"
+        raw = (ui / "SKILL.md").read_bytes()
+        lines = raw.decode().splitlines()
+        self.assertEqual(len(lines), 79)
+        self.assertLessEqual(len(raw), 4000)
+        self.assertEqual(lines[1], "name: mugsun-ui")
+        self.assertIn('  ms_ui_version: "1.1.5"', lines)
+        self.assertTrue(lines[18].startswith("应用业务流程交"))
+        self.assertEqual(lines[19], "Harness v3.0 MCP · 可用 mugsun_inspect_ui_component、mugsun_get_recipe、"
+                                    "mugsun_scaffold_feature 与 mugsun_check_file。")
+        refs = (ui / "references/packages-and-tokens.md").read_text().splitlines()
+        self.assertTrue(refs[6].startswith("核心 ms-ui 1.1.5 提供 137 个组件"))
+        v114 = next(i for i, line in enumerate(refs) if line.startswith("- **v1.1.4**"))
+        self.assertTrue(refs[v114 + 1].startswith("- **v1.1.5** 用 runtime-safe 处理空值。"))
+
+
     def test_stack_descriptions_and_references(self):
         frontmatter = run_path(str(SCRIPT))["frontmatter"]
         limits = {"boot": (40, 6000), "db": (55, 6000), "cloud": (60, 4200),
-                  "core": (25, 6000), "pc": (72, 5000), "ui": (78, 3800),
+                  "core": (25, 6000), "pc": (72, 5000), "ui": (80, 4000),
                   "app": (65, 3600), "uniappx-sdk": (35, 6000), "track": (25, 6000)}
         reference_count = 0
         for name in STACK:

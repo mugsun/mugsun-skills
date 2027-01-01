@@ -14,6 +14,8 @@
       "description": "Mugsun backend, database, cloud, Java libraries, desktop, mobile, UTS SDK and browser analytics.",
       "source": "./",
       "strict": false,
+      "hooks": "./hooks/hooks.json",
+      "mcpServers": "./.mcp.json",
       "skills": [
         "./skills/mugsun-boot",
         "./skills/mugsun-db",

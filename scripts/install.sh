@@ -18,6 +18,8 @@ usage() {
     '    antigravity, codex (.agents/skills), claude, cursor, trae, qoder,' \
     '    windsurf, cline, roo, hbuilderx (.hbuilderx/uni-agent/skills)' \
     '  --target DIR                    Add an exact skills directory, repeatable' \
+    '  --with-mcp                      Configure PROJECT/.mcp.json (Node.js)' \
+    '  --with-hooks                    Configure PROJECT/.claude/hooks.json (Node.js)' \
     '  --symlink                       Link instead of copying' \
     '  --clean                         Remove selected installed directories or links' \
     '  --prune-legacy                  Also remove retired mugsun-design installations' \
@@ -39,6 +41,8 @@ dry_run=false
 list=false
 clean=false
 prune_legacy=false
+with_mcp=false
+with_hooks=false
 tools=()
 requested=()
 targets=()
@@ -55,6 +59,8 @@ while (( $# )); do
       esac
       shift 2
       ;;
+    --with-mcp) with_mcp=true; shift ;;
+    --with-hooks) with_hooks=true; shift ;;
     --symlink) action=symlink; shift ;;
     --clean) clean=true; shift ;;
     --prune-legacy) prune_legacy=true; shift ;;
@@ -206,6 +212,15 @@ for dir in "${dirs[@]}"; do
     fi
   done
 done
+
+# The optional project configs reference this checkout even for copied skills.
+if $with_mcp || $with_hooks; then
+  project_root=$(destination "$project")
+  if $with_hooks; then
+    [[ ! -L "$project_root/.claude" ]] || fail "linked tool directory: $project_root/.claude"
+  fi
+  node "$root/scripts/install-harness.mjs" "$project_root" "$with_mcp" "$with_hooks" "$dry_run" "$clean"
+fi
 
 stage=
 backup=

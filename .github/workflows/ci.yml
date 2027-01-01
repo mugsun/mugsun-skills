@@ -20,7 +20,7 @@ permissions:
 
 jobs:
   validate:
-    name: skills structure & shell syntax
+    name: skills, scripts and Harness integration
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -33,6 +33,18 @@ jobs:
           test -x scripts/install.sh
           bash -n scripts/install.sh
           bash -n skills/mugsun-patrol/scripts/run-patrol.sh
+      - name: Check Node.js and Harness entry points
+        run: |
+          set -euo pipefail
+          node -v
+          test -x mcp/mugsun-mcp-server.mjs
+          test -x scripts/post-edit-guard.mjs
+          test -x scripts/mugsun-scaffold.mjs
+          for file in mcp/*.mjs scripts/*.mjs tests/*.test.mjs; do
+            node --check "$file"
+          done
+      - name: Run Node.js tests
+        run: node --test tests/*.test.mjs
       - name: Check Python syntax
         run: |
           python3 -IBS - <<'PY'
@@ -46,7 +58,7 @@ jobs:
           PY
       - name: Validate skills, manifests and CHANGELOG width
         run: python3 -IBS scripts/validate_skills.py
-      - name: Test installer, metadata, patrol, converter and workflows
+      - name: Test installer, metadata, patrol, converter, workflows and Harness
         run: python3 -B -S -m unittest discover -s tests -v
 
   gitleaks:

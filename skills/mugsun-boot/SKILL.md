@@ -23,6 +23,7 @@ metadata:
 - 明确控制器前缀、方法、权限码、套餐分类、路由 name、菜单路径、分页上限和中英文错误。
 
 ## 开发顺序
+Harness v3.0 MCP Golden Path · `mugsun_inspect_workspace` → `mugsun_get_recipe` → 按需查 `mugsun_inspect_boot_contracts`、`mugsun_inspect_pc_catalog`、`mugsun_inspect_ui_component` → `mugsun_scaffold_feature` 预览 → `mugsun_check_file` 逐文件复核。
 
 1. 读 [模块模式](references/module-patterns.md)，选择普通、树或主子表模式。先写关键验收场景。
 2. 约定表、索引与菜单。SQL 交 mugsun-db，传归属、唯一语义、方言和权限对账。保护已发布历史，先查清单、最高版本和 Java 迁移。只要求草案时不改迁移。

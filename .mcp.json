@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "mugsun": {
+      "command": "node",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/mcp/mugsun-mcp-server.mjs"]
+    }
+  }
+}

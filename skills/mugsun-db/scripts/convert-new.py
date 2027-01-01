@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""在 mugsun-boot 仓库内为一份新增、未发布的 PG 迁移生成五份方言脚本。"""
+"""独立检查 SQL，或在 mugsun-boot 中为新增、未发布的 PG 迁移生成五份方言脚本。"""
 
 import argparse
 import difflib
+import json
 import os
 import re
 import shutil
@@ -11,6 +12,7 @@ import sys
 from contextlib import ExitStack
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from typing import NamedTuple, Optional
 
 
 DB = Path("mugsun-boot-core/src/main/resources/db")
@@ -144,6 +146,8 @@ varchar varchar2 nvarchar char nchar bpchar int int2 int4 int8 integer bigint sm
 tinyint mediumint number numeric decimal float float8 double binary_double boolean bool
 bit text longtext mediumtext tinytext clob blob bytea varbinary binary timestamp
 timestamptz datetime datetime2 date time json jsonb uuid serial bigserial
+real money smallmoney nvarchar2 nclob raw double precision binary_float xml
+datetimeoffset smalldatetime image uniqueidentifier ntext smallserial
 """.split())
 TABLE_CONSTRAINT_STARTERS = frozenset("""
 constraint primary foreign unique check
@@ -153,97 +157,188 @@ index key fulltext spatial
 """.split())
 
 
-# 屏蔽注释和字符串内部的伪 DDL，保留 Oracle 空串。简单引号标识符还原后照常检查。
-LEXEME = re.compile(
-    r"""'(?:''|[^'])*'|"(?:""|[^"])*"|\x60[^\x60]*\x60|\[[^\]]*\]"""
-    r"|--[^\n]*|/\*.*?(?:\*/|\Z)|^[ \t]*#[^\n]*", re.S | re.M
-)
-TABLE = r"(?:\w+\s*\.\s*)?(\w+)"
-OPTIONAL_IF = r"(?:if\s+not\s+exists\s+)?"
-CREATE = re.compile(r"\bcreate\s+(?:temporary\s+)?table\s+" + OPTIONAL_IF + TABLE + r"\s*\(")
-ALTER = re.compile(r"\balter\s+table\s+(?:if\s+exists\s+)?" + TABLE + r"\s+")
-ADD = re.compile(r"add\b\s*(column\b\s*)?" + OPTIONAL_IF)
-UNIQUE = re.compile(
-    r"\bcreate\s+unique\s+index\s+(?:concurrently\s+)?" + OPTIONAL_IF
-    + r"(\w+)\s+on\s+" + TABLE + r"(?:\s+using\s+\w+)?\s*\("
-)
-COMMENTS = re.compile(r"\bcomment\s+on\s+(?:table|column|index)\b")
-EMPTY_DEFAULT = r"\bdefault\s*(?:\(\s*''\s*\)|'')"
-ORACLE_EMPTY = re.compile(
-    EMPTY_DEFAULT + r"\s*(?:constraint\s+\w+\s+)?not\s+null\b"
-    + r"|\bnot\s+null\s+" + EMPTY_DEFAULT
-)
-ORACLE_MODIFY = re.compile(r"\balter\s+table\s+" + TABLE + r"\s+modify\b[^;]*\bnot\s+null\b")
+class Token(NamedTuple):
+    kind: str
+    value: str
+    raw: str
+    line: int
+    col: int
 
 
-def sql_code(text):
-    def mask(match):
-        token = match[0]
-        if token.startswith("'"):
-            # 保留常量差异与大小写，避免字符串里的标点、关键字干扰 DDL 拆分。
-            return "'" + token[1:-1].encode().hex() + "'"
-        if token[0] in '"\x60[':
-            name = token[1:-1]
-            return name if re.fullmatch(r"\w+", name) else "_quoted_" + name.encode().hex()
-        return " "
-
-    return LEXEME.sub(mask, text).lower()
-
-
-def fields(body):
-    """从左括号之后拆分顶层字段，跳过类型参数和表达式内部逗号。"""
-    items, start, depth = [], 0, 0
-    for match in re.finditer(r"[,();]", body):
-        char = match[0]
-        if char == "(":
-            depth += 1
-        elif char == ")" and depth:
-            depth -= 1
-        elif not depth:
-            items.append(body[start:match.start()].strip())
-            if char != ",":
-                return items, body[match.end():]
-            start = match.end()
-    items.append(body[start:].strip())
-    return items, ""
-
-
-def reserved_names(code):
-    def columns(table, items, explicit=False):
-        if table in RESERVED_WORDS:
-            yield table
-        for item in items:
-            match = re.match(r"(\w+)\s+(.*)", item, re.S)
-            if not match:
-                continue
-            col, rest = match.groups()
-            # PRIMARY KEY / CHECK (...) 是约束，但 "primary" INT 仍是违规列。
-            kind = re.match(r"\w+", rest)
-            if not explicit and not (kind and kind[0] in SQL_DATA_TYPES):
-                if col in TABLE_CONSTRAINT_STARTERS or (col in INLINE_INDEX_STARTERS and "(" in rest):
-                    continue
-            name = f"{table}.{col}"
-            if col in RESERVED_WORDS and name not in ALLOWLIST:
-                yield name
-
-    for match in CREATE.finditer(code):
-        items, _ = fields(code[match.end():])
-        yield from columns(match[1], items)
-    for match in ALTER.finditer(code):
-        actions, _ = fields(code[match.end():])
-        adding = False
-        for action in actions:
-            add = ADD.match(action)
-            if add:
-                adding = True
-                body = action[add.end():].lstrip()
-                items = fields(body[1:])[0] if body.startswith("(") else [body]
-                yield from columns(match[1], items, bool(add[1]))
-            elif adding and not re.match(r"(?:alter|drop|modify|rename|change)\b", action):
-                # SQL Server 允许 ADD a INT, b INT 共用一个 ADD。
-                yield from columns(match[1], [action])
+def lex(text):
+    """Skip trivia, keeping the original spelling and 1-based source coordinates."""
+    i, line, col = 0, 1, 1
+    n = len(text)
+    line_start = True
+    while i < n:
+        start = i
+        ch = text[i]
+        pair = text[i:i + 2]
+        i += 1
+        kind = value = None
+        if ch.isspace():
+            while i < n and text[i].isspace():
+                i += 1
+        elif pair == "--" or (ch == "#" and line_start):
+            while i < n and text[i] not in "\r\n":
+                i += 1
+        elif pair == "/*":
+            i += 1
+            depth = 1
+            while depth and i < n:
+                if text.startswith("/*", i):
+                    depth += 1
+                    i += 2
+                elif text.startswith("*/", i):
+                    depth -= 1
+                    i += 2
+                else:
+                    i += 1
+        elif ch in "'\"\x60[":
+            close = "]" if ch == "[" else ch
+            kind = "string" if ch == "'" else "identifier"
+            end = n
+            while i < n:
+                if text[i] == close:
+                    if i + 1 == n or text[i + 1] != close:
+                        end = i
+                        i += 1
+                        break
+                    i += 1
+                i += 1
+            value = text[start + 1:end].replace(close * 2, close)
+            if kind == "identifier":
+                value = value.lower()
+        elif ch == "$":
+            end = i
+            if end < n and (text[end].isalpha() or text[end] == "_"):
+                while end < n and (text[end].isalnum() or text[end] == "_"):
+                    end += 1
+            if end < n and text[end] == "$":
+                tag = text[start:end + 1]
+                stop = text.find(tag, end + 1)
+                i = n if stop < 0 else stop + len(tag)
+                kind = "string"
+                value = text[end + 1:n if stop < 0 else stop]
             else:
-                adding = False
+                kind = "operator"
+        elif ch.isalpha() or ch == "_":
+            kind = "word"
+            while i < n and (text[i].isalnum() or text[i] in "_$"):
+                i += 1
+            value = text[start:i].lower()
+        elif ch.isdigit() or (ch == "." and i < n and text[i].isdigit()):
+            kind = "number"
+            while i < n and text[i].isdigit():
+                i += 1
+            if ch != "." and i < n and text[i] == ".":
+                i += 1
+                while i < n and text[i].isdigit():
+                    i += 1
+            if i < n and text[i] in "eE":
+                j = i + 1
+                if j < n and text[j] in "+-":
+                    j += 1
+                if j < n and text[j].isdigit():
+                    i = j + 1
+                    while i < n and text[i].isdigit():
+                        i += 1
+        elif ch in "(),;.":
+            kind = "punctuation"
+        else:
+            kind = "operator"
+            if pair in {"<=", ">=", "<>", "!=", "::", "||"}:
+                i += 1
+
+        raw = text[start:i]
+        if kind:
+            yield Token(kind, raw if value is None else value, raw, line, col)
+        span = raw.replace("\r\n", "\n").replace("\r", "\n")
+        if "\n" in span:
+            line += span.count("\n")
+            col = 1 + len(span.rpartition("\n")[2])
+            line_start = ch.isspace()
+        else:
+            col += len(raw)
+            if not ch.isspace():
+                line_start = False
+
+
+def keyword(item):
+    return item.value if isinstance(item, Token) and item.kind == "word" else None
+
+
+def name_token(item):
+    return isinstance(item, Token) and item.kind in ("word", "identifier")
+
+
+def statements(tokens, malformed=None):
+    """Group parentheses once. Only top-level delimiters terminate a statement."""
+    stack = [[]]
+    for i, token in enumerate(tokens):
+        batch = (keyword(token) == "go"
+                 and (not i or tokens[i - 1].line < token.line)
+                 and (i + 1 == len(tokens) or tokens[i + 1].line > token.line))
+        if len(stack) == 1 and (token.raw == ";" or batch or token.raw == "/" and not stack[0]):
+            if stack[0]:
+                yield stack[0]
+                stack = [[]]
+        elif token.raw == "(":
+            group = []
+            stack[-1].append(group)
+            stack.append(group)
+        elif token.raw == ")":
+            if len(stack) > 1:
+                stack.pop()
+            elif malformed:
+                malformed(token)
+        else:
+            stack[-1].append(token)
+    if len(stack) > 1 and malformed:
+        malformed(tokens[-1])
+    if stack[0]:
+        yield stack[0]
+
+
+def clauses(items):
+    start = 0
+    for i, item in enumerate(items):
+        if isinstance(item, Token) and item.raw == ",":
+            if i > start:
+                yield items[start:i]
+            start = i + 1
+    if start < len(items):
+        yield items[start:]
+
+
+class Cursor:
+    def __init__(self, items):
+        self.items = items
+        self.pos = 0
+
+    def peek(self):
+        return self.items[self.pos] if self.pos < len(self.items) else None
+
+    def take(self, *words):
+        part = self.items[self.pos:self.pos + len(words)]
+        if tuple(map(keyword, part)) == words:
+            self.pos += len(words)
+            return True
+        return False
+
+    def name(self):
+        token = self.peek()
+        if not name_token(token):
+            return None
+        self.pos += 1
+        while (self.pos + 1 < len(self.items) and isinstance(self.peek(), Token)
+               and self.peek().raw == "." and name_token(self.items[self.pos + 1])):
+            token = self.items[self.pos + 1]
+            self.pos += 2
+        return token
+
+    def rest(self):
+        return self.items[self.pos:]
 
 
 def unwrap(tokens):
@@ -252,45 +347,69 @@ def unwrap(tokens):
     return tokens
 
 
-def index_expression(sql):
-    """将括号分组为嵌套元组，保留函数调用、运算符和字面值的边界。"""
-    stack = [[]]
-    for token in re.findall(r"'[0-9a-f]*'|\w+|<=|>=|<>|!=|::|\|\||\S", sql):
-        if token == "(":
-            stack.append([])
-        elif token == ")":
-            if len(stack) == 1:
-                return ()
-            group = tuple(stack.pop())
-            stack[-1].append(group)
-        else:
-            stack[-1].append(token)
-    return unwrap(tuple(stack[0])) if len(stack) == 1 else ()
+def expression(items):
+    """Preserve literal case, function arguments, operators and nested groups."""
+    def convert(item):
+        if isinstance(item, list):
+            return tuple(map(convert, item))
+        if item.kind == "string":
+            return item.raw
+        if item.kind == "identifier" and item.value in {
+                "and", "or", "case", "when", "then", "else", "end", "null", "=", "<", ">"}:
+            return item.raw
+        return item.value
+
+    return unwrap(tuple(map(convert, items)))
+
+
+def outer_terms(tokens):
+    """Skip the inside of a CASE expression, including nested CASEs."""
+    depth = 0
+    for i, token in enumerate(tokens):
+        if token == "case":
+            depth += 1
+        elif token == "end" and depth:
+            depth -= 1
+        elif not depth:
+            yield i, token
 
 
 def predicate(tokens):
-    """仅去除整个谓词或完整操作数的冗余括号，保留 AND / OR 的分组。"""
+    """Remove redundant operand parentheses without flattening AND / OR groups."""
     tokens = unwrap(tokens)
+    terms = list(outer_terms(tokens))
     for op in ("or", "and", "=", "!=", "<>", "<", ">", "<=", ">="):
-        if op not in tokens:
-            continue
-        parts = []
-        start = 0
-        for i, token in enumerate(tokens):
-            if token == op:
-                parts.append(predicate(tokens[start:i]))
-                start = i + 1
-        parts.append(predicate(tokens[start:]))
-        return (op, tuple(parts)) if all(parts) else ()
+        positions = [i for i, token in terms if token == op]
+        if positions:
+            parts = tuple(predicate(tokens[left + 1:right])
+                          for left, right in zip([-1] + positions, positions + [len(tokens)]))
+            return (op, parts) if all(parts) else ()
     return tokens
 
 
-def unique_indexes(code):
-    for match in UNIQUE.finditer(code):
-        keys, tail = fields(code[match.end():])
-        where = re.search(r"\bwhere\b(.*)", tail.partition(";")[0], re.S)
-        condition = predicate(index_expression(where[1])) if where else None
-        yield match.groups(), ([index_expression(key) for key in keys], condition)
+LIVE_FILTER = predicate(("is_deleted", "=", "0"))
+
+
+def requires_live_row(condition):
+    if condition == LIVE_FILTER:
+        return True
+    if condition and condition[0] in ("and", "or") and len(condition) == 2 and isinstance(condition[1], tuple):
+        combine = any if condition[0] == "and" else all
+        return combine(requires_live_row(part) for part in condition[1])
+    return False
+
+
+def case_guard(key):
+    if key[:2] != ("case", "when") or key[-1] != "end":
+        return None, ()
+    body = key[2:-1]
+    if body[-2:] == ("else", "null"):
+        body = body[:-2]
+    markers = [(i, term) for i, term in outer_terms(body) if term in ("when", "then", "else", "end")]
+    if len(markers) != 1 or markers[0][1] != "then":
+        return None, ()
+    then = markers[0][0]
+    return predicate(body[:then]), unwrap(body[then + 1:])
 
 
 def preserves_filter(index, original):
@@ -300,31 +419,307 @@ def preserves_filter(index, original):
     keys, condition = index
     if condition is not None:
         return keys == columns and condition == expected
-    if len(keys) != len(columns):
+    return len(keys) == len(columns) and all(
+        case_guard(key) == (expected, col) for key, col in zip(keys, columns)
+    )
+
+
+class Index(NamedTuple):
+    name: str
+    table: str
+    unique: bool
+    keys: list
+    condition: Optional[tuple]
+
+
+# Additional names historically checked by the single-file MCP guard.
+CHECK_RESERVED = RESERVED_WORDS.union("""
+and or not is in as like case when then else end null join on by constraint references
+current current_date current_time current_timestamp unique view procedure function
+return returning database keys rowcount column columns left right top first last operator
+public password name_space all any both for if between true false with
+""".split())
+
+
+def empty_default(items, i):
+    pos = i + 1
+    if pos < len(items) and keyword(items[pos]) == "n":
+        pos += 1
+    if pos >= len(items):
         return False
-    for key, col in zip(keys, columns):
-        if key[:2] != ("case", "when") or key[-1] != "end" or "then" not in key:
-            return False
-        then = key.index("then")
-        end = -3 if key[-3:] == ("else", "null", "end") else -1
-        if predicate(key[2:then]) != expected or unwrap(key[then + 1:end]) != col:
-            return False
-    return True
+    value = items[pos]
+    while isinstance(value, list) and len(value) == 1:
+        value = value[0]
+    if isinstance(value, list) and len(value) == 2 and keyword(value[0]) == "n":
+        value = value[1]
+    if not isinstance(value, Token) or value.raw != "''":
+        return False
+    return pos + 1 == len(items) or keyword(items[pos + 1]) in {
+        "constraint", "not", "null", "primary", "unique", "references", "check", "enable"
+    }
 
 
-def validate_sql(label, data):
-    code = sql_code(data.decode("utf-8-sig"))
-    if not re.sub(r"(?m)^\s*go\s*$", "", code).strip(" \t\r\n;/"):
+def ast_statements(text, dialect, parts):
+    """Optional AST dispatch. Keep source tokens for exact positions and literal spelling."""
+    try:
+        import sqlglot
+        read = {"pg": "postgres", "opengauss": "postgres", "dm": "oracle",
+                "sqlserver": "tsql", "auto": None}.get(dialect, dialect)
+        trees = [tree for tree in sqlglot.parse(text, read=read) if tree is not None]
+        # A dialect can reinterpret a batch boundary or return a generic command.
+        # Never let a mismatched AST hide a statement found in the source stream.
+        if len(trees) == len(parts) and all(
+            tree.key != "command" and tree.key == keyword(part[0])
+            for tree, part in zip(trees, parts)
+        ):
+            return trees
+    except Exception:
+        # Vendor syntax and unsupported versions must still get all local checks.
+        pass
+    return None
+
+
+class SqlParser:
+    def __init__(self, dialect, *, single=False):
+        self.single = single
+        self.dialect = dialect
+        self.reserved = CHECK_RESERVED if single else RESERVED_WORDS
+        self.oracle = dialect in {"oracle", "auto"}
+        self.backend = "token-stream"
+        self.violations = []
+        self.bad_names = set()
+        self.comments = 0
+        self.indexes = []
+        self.created_tables = set()
+        self.soft_tables = set()
+        self.unique_checks = []
+        self.unguarded = []
+
+    def report(self, token, rule, message, hint):
+        self.violations.append(dict(line=token.line, column=token.col, rule=rule,
+                                    severity="error", message=message, fixHint=hint))
+
+    def malformed(self, token):
+        self.report(token, "unsupported-ddl", "Malformed or unsupported DDL",
+                    "Check the table, action, index name and parenthesized column list")
+
+    def parse(self, text):
+        parts = list(statements(list(lex(text)), self.malformed))
+        if not parts:
+            self.report(Token("", "", "", 1, 1), "empty-sql", "Empty migration", "Supply a SQL statement")
+            return self
+        trees = ast_statements(text, self.dialect, parts) if self.single else None
+        if trees:
+            self.backend = "sqlglot"
+        for i, part in enumerate(parts):
+            cursor = Cursor(part)
+            verb = trees[i].key if trees else keyword(part[0])
+            if verb == "create":
+                cursor.take("create")
+                self.create(cursor, part[0])
+            elif verb == "alter" and cursor.take("alter", "table"):
+                cursor.take("if", "exists")
+                table = cursor.name()
+                if table and cursor.rest():
+                    self.alter(table, cursor.rest())
+                else:
+                    self.malformed(part[0])
+            elif verb == "comment" and cursor.take("comment", "on"):
+                if keyword(cursor.peek()) in ("table", "column", "index"):
+                    self.comments += 1
+        # Assess constraints after all columns, including later ALTERs, have been seen.
+        for start, index, constraint in self.unique_checks:
+            table = index.table
+            if table in self.created_tables and table not in self.soft_tables and (constraint or not self.single):
+                continue
+            partial = (not self.single or self.dialect in {"auto", "pg", "sqlserver"})
+            if partial and requires_live_row(index.condition):
+                continue
+            guards = [case_guard(key) for key in index.keys]
+            if guards and all(col and requires_live_row(test) for test, col in guards):
+                continue
+            self.unguarded.append((index.name, table))
+            self.report(start, "live-unique-index", "Unique index may block reuse after soft deletion",
+                        "Use WHERE is_deleted = 0 on PG and SQL Server, or guard every key with CASE WHEN")
+        return self
+
+    def table_name(self, token):
+        if token.value in self.reserved:
+            self.bad_names.add(token.value)
+            self.report(token, "reserved-table", f"Reserved table name: {token.value}",
+                        "Prefix with the domain")
+
+    @staticmethod
+    def valid_list(items):
+        if not isinstance(items, list) or not items:
+            return False
+        commas = [isinstance(item, Token) and item.raw == "," for item in items]
+        return not (commas[0] or commas[-1] or any(a and b for a, b in zip(commas, commas[1:])))
+
+    def create(self, cursor, start):
+        if cursor.take("global"):
+            if not cursor.take("temporary"):
+                return self.malformed(start)
+        elif not cursor.take("temporary"):
+            cursor.take("temp")
+        if cursor.take("table"):
+            cursor.take("if", "not", "exists")
+            table = cursor.name()
+            if not table or not self.valid_list(cursor.peek()):
+                return self.malformed(start)
+            self.created_tables.add(table.value)
+            self.table_name(table)
+            for item in clauses(cursor.peek()):
+                self.column(table, item)
+            return
+
+        unique = cursor.take("unique")
+        clustered = cursor.take("clustered") or cursor.take("nonclustered")
+        if cursor.take("index"):
+            self.parse_create_index(cursor, start, unique)
+        elif unique or clustered or any(keyword(t) in ("table", "index") for t in cursor.rest()[:4]):
+            self.malformed(start)
+
+    def parse_create_index(self, cursor, start, unique):
+        cursor.take("concurrently")
+        cursor.take("if", "not", "exists")
+        name = cursor.name()
+        if not name or not cursor.take("on"):
+            return self.malformed(start)
+        table = cursor.name()
+        if cursor.take("using") and not cursor.name():
+            return self.malformed(start)
+        if not table or not self.valid_list(cursor.peek()):
+            return self.malformed(start)
+        keys = [expression(key) for key in clauses(cursor.peek())]
+        tail = cursor.rest()[1:]
+        condition = None
+        for i, token in enumerate(tail):
+            if keyword(token) == "where":
+                if condition is not None or i + 1 == len(tail):
+                    return self.malformed(start)
+                condition = predicate(expression(tail[i + 1:]))
+        self.add_index(start, name.value, table, keys, unique, condition)
+
+    def add_index(self, start, name, table, keys, unique=True, condition=None, constraint=False):
+        if not all(keys):
+            return self.malformed(start)
+        index = Index(name, table.value, unique, keys, condition)
+        self.indexes.append(index)
+        if unique:
+            self.unique_checks.append((start, index, constraint))
+
+    def constraint(self, table, item):
+        cursor = Cursor(item)
+        name = None
+        if cursor.take("constraint"):
+            name = cursor.name()
+            if not name or not cursor.rest():
+                return self.malformed(item[0])
+        if not cursor.take("unique"):
+            if keyword(cursor.peek()) not in ("foreign", "primary", "check", "exclude"):
+                self.malformed(item[0])
+            return
+        if cursor.take("index") or cursor.take("key"):
+            name = cursor.name() or name
+        if not cursor.take("nonclustered"):
+            cursor.take("clustered")
+        if not self.valid_list(cursor.peek()):
+            return self.malformed(item[0])
+        keys = [expression(key) for key in clauses(cursor.peek())]
+        label = name.value if name else f"unique_{item[0].line}_{item[0].col}"
+        self.add_index(item[0], label, table, keys, constraint=True)
+
+    def alter(self, table, items):
+        self.table_name(table)
+        adding = False
+        for action in clauses(items):
+            cursor = Cursor(action)
+            explicit = False
+            modify = cursor.take("modify")
+            if modify:
+                adding = False
+                cursor.take("column")
+            elif cursor.take("add"):
+                adding = True
+                explicit = cursor.take("column")
+                cursor.take("if", "not", "exists")
+            elif not adding or keyword(cursor.peek()) in ("alter", "drop", "rename", "change"):
+                adding = False
+                if keyword(action[0]) not in ("drop", "rename", "alter", "change") or len(action) < 2:
+                    self.malformed(action[0] if isinstance(action[0], Token) else table)
+                continue
+            if not cursor.rest() or isinstance(cursor.peek(), list) and not self.valid_list(cursor.peek()):
+                self.malformed(table)
+                continue
+            definitions = clauses(cursor.peek()) if isinstance(cursor.peek(), list) else [cursor.rest()]
+            for item in definitions:
+                self.column(table, item, explicit, modify)
+
+    def column(self, table, item, explicit=False, modify=False):
+        if len(item) < 2 or not name_token(item[0]):
+            return self.malformed(item[0] if item and isinstance(item[0], Token) else table)
+        token = item[0]
+        if not explicit and keyword(item[1]) not in SQL_DATA_TYPES:
+            if keyword(token) in TABLE_CONSTRAINT_STARTERS:
+                return self.constraint(table, item)
+            if keyword(token) in INLINE_INDEX_STARTERS and any(isinstance(t, list) for t in item):
+                return
+        if token.value == "is_deleted":
+            self.soft_tables.add(table.value)
+        for part in item[2:]:
+            if keyword(part) == "unique":
+                self.add_index(part, "unique_" + token.value, table, [expression([token])], constraint=True)
+        name = f"{table.value}.{token.value}"
+        if token.value in self.reserved and name not in ALLOWLIST:
+            self.bad_names.add(name)
+            self.report(token, "reserved-column", f"Reserved SQL column name: {name}",
+                        "Use a descriptive compound name such as item_" + token.value)
+        if not self.oracle:
+            return
+        words = list(map(keyword, item))
+        not_null = next((i for i in range(1, len(words) - 1) if words[i:i + 2] == ["not", "null"]), None)
+        if not_null is None:
+            return
+        for i in range(1, len(words)):
+            if words[i] == "default" and empty_default(item, i):
+                self.report(item[i], "oracle-empty-default",
+                            "Oracle 禁止 DEFAULT '' NOT NULL 或 NOT NULL DEFAULT ''，可选文本应允许 NULL",
+                            "Remove the empty default or allow NULL")
+        if modify:
+            self.report(item[not_null], "oracle-modify-not-null", "Oracle 禁止 MODIFY 重复声明 NOT NULL",
+                        "Omit the redundant NOT NULL in MODIFY")
+
+
+def unique_indexes(parsed):
+    for index in parsed.indexes:
+        if index.unique:
+            yield (index.name, index.table), (index.keys, index.condition)
+
+
+def validate_sql(label, data, *, defer_indexes=False):
+    parsed = SqlParser(label.lower()).parse(data.decode("utf-8-sig"))
+    if parsed.bad_names:
+        sys.exit(f"{label} 表名或列名命中保留字：{', '.join(sorted(parsed.bad_names))}")
+    if parsed.violations and parsed.violations[0]["rule"] == "empty-sql":
         sys.exit(f"{label} 方言产物为空或无可执行 SQL，停止回写")
-    bad = sorted(set(reserved_names(code)))
-    if bad:
-        sys.exit(f"{label} 表名或列名命中保留字：{', '.join(bad)}")
-    if label == "Oracle":
-        if ORACLE_EMPTY.search(code):
-            sys.exit("Oracle 禁止 DEFAULT '' NOT NULL 或 NOT NULL DEFAULT ''，可选文本应允许 NULL")
-        if ORACLE_MODIFY.search(code):
-            sys.exit("Oracle 禁止 MODIFY 重复声明 NOT NULL")
-    return code
+    for issue in parsed.violations:
+        if not defer_indexes or issue["rule"] != "live-unique-index":
+            sys.exit(f'{label}:{issue["line"]}:{issue["column"]} {issue["message"]}')
+    return parsed
+
+
+def check_file(path, dialect):
+    if path.suffix.lower() != ".sql":
+        sys.exit("--check-file requires a .sql file")
+    if dialect == "auto":
+        folders = {"migration-" + key: key for key in DIALECTS}
+        folders.update({"migration": "pg", "migration-og": "opengauss"})
+        dialect = next((folders[p.name.lower()] for p in path.absolute().parents
+                        if p.name.lower() in folders), "auto")
+    parsed = SqlParser(dialect, single=True).parse(path.read_text(encoding="utf-8-sig"))
+    issues = sorted(parsed.violations, key=lambda item: (item["line"], item["column"]))
+    return dict(ok=not issues, file=str(path), dialect=dialect, backend=parsed.backend, violations=issues)
 
 
 def audit(name, pg, outputs, *, diff):
@@ -333,13 +728,16 @@ def audit(name, pg, outputs, *, diff):
     if not re.fullmatch(r"V[0-9]+__[a-z0-9_]+\.sql", name) or int(name[1:].split("__")[0]) > 2147483647:
         warnings.append(f"{name} 不符合 SingleBaselineMigrationGuardTest 的单段整数版本和小写文件名规则")
     required = [(key, index) for key, index in unique_indexes(pg) if index[1] is not None]
-    expected = len(COMMENTS.findall(pg))
+    expected = pg.comments
     if diff:
         print("仅比较现有目标与重新生成的草稿，以下告警针对草稿。", file=sys.stderr)
     for dialect, (path, data) in zip(DIALECTS, outputs):
         label = DIALECTS[dialect]
-        code = validate_sql(label, data)
-        actual = len(COMMENTS.findall(code))
+        code = validate_sql(label, data, defer_indexes=True)
+        for key in code.unguarded:
+            if key not in dict(required):
+                warnings.append(f"{label} {key[1]}.{key[0]} 缺少软删除唯一约束")
+        actual = code.comments
         note = f"（移除 {expected - actual} 条，需核对元数据）" if actual < expected else ""
         print(f"[{label}] {path.parent.name}/{name}  COMMENT ON {actual}/{expected}{note}",
               file=sys.stderr if diff else sys.stdout)
@@ -348,7 +746,7 @@ def audit(name, pg, outputs, *, diff):
             indexes[key] = index if key not in indexes else None
         for key, original in required:
             if not preserves_filter(indexes.get(key), original):
-                clause = "WHERE is_deleted = 0" if original[1] == predicate(index_expression("is_deleted = 0")) else "PG WHERE"
+                clause = "WHERE is_deleted = 0" if original[1] == LIVE_FILTER else "PG WHERE"
                 warnings.append(
                     f"{label} {key[1]}.{key[0]} 缺少等价的 {clause} 唯一约束，"
                     "请保留完整谓词或对每个键使用 CASE WHEN 完整谓词 THEN 列 END，"
@@ -439,13 +837,30 @@ def convert(name, *, dry_run=False, diff=False, strict=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("name", metavar="Vn__description.sql", help="新增 PG 文件名或源路径，T 系列手工同步")
+    parser.add_argument("--check-file", type=Path, help="检查单个 SQL 文件，无需 Git 仓库")
+    parser.add_argument("--dialect", choices=["auto", "pg", *DIALECTS])
+    parser.add_argument("--json", action="store_true", help="输出单文件 JSON 诊断")
+    parser.add_argument("name", nargs="?", metavar="Vn__description.sql", help="新增 PG 文件名或源路径，T 系列手工同步")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--dry-run", action="store_true", help="只读转换与检查，不写入目标")
     modes.add_argument("--diff", action="store_true", help="只读比较现有目标与重新生成的草稿")
     parser.add_argument("--strict", action="store_true", help="遇需人工修复的告警即失败，不写入目标")
     try:
-        convert(**vars(parser.parse_args()))
+        args = parser.parse_args()
+        if args.check_file:
+            if args.name or args.dry_run or args.diff or args.strict:
+                parser.error("--check-file cannot be combined with migration arguments")
+            result = check_file(args.check_file, args.dialect or "auto")
+            if args.json:
+                print(json.dumps(result, ensure_ascii=False))
+            else:
+                for v in result["violations"]:
+                    print(f"{args.check_file}:{v['line']}:{v['column']} [{v['rule']}] "
+                          f"{v['message']} | fix: {v['fixHint']}")
+            sys.exit(0 if result["ok"] else 1)
+        if not args.name or args.json or args.dialect:
+            parser.error("supply a migration name or use --check-file")
+        convert(args.name, dry_run=args.dry_run, diff=args.diff, strict=args.strict)
     except subprocess.CalledProcessError as exc:
         sys.exit(exc.returncode)
     except (OSError, UnicodeError) as exc:

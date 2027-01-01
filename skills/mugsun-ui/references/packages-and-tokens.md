@@ -4,7 +4,7 @@
 
 ## 包清单
 
-核心 ms-ui 1.1.4 提供 137 个组件。九个 1.1.3 扩展提供 14 个组件，合计 151 个。以 registry.json 的 module 和已安装 package.json 为准。
+核心 ms-ui 1.1.5 提供 137 个组件。九个 1.1.3 扩展提供 14 个组件，合计 151 个。以 registry.json 的 module 和已安装 package.json 为准。
 
 | 包 | 数量 | 标签或范围 |
 |---|---:|---|
@@ -120,6 +120,7 @@
 - **v1.1.2** 刷新 151 组件索引和示例。ms-page 默认 autoTheme=true，显式 auto-theme 便于审查。ms-button 的 md 档为 40px / 14px / 500。不要从索引推断版本新增项。
 - **v1.1.3** 增加撤回、聊天输入与表单规则类型，改进 Android 16 底部避让、窄屏及异步校验。ms-permission-banner 的 tone 支持 default、primary、warning、danger。
 - **v1.1.4** 修复 ms-footer 在 Android 的空值与渲染问题，改进 ms-overlay 滚动锁、窗口同步、失焦校验与方法契约。ms-footer-bar 是单独的操作栏。
+- **v1.1.5** 用 runtime-safe 处理空值。诊断 API 默认关闭、零 PII、不自动发网，ms-devtool 新增诊断页签。修复 Android 16 嵌套文本样式告警、iOS 图表编译错误与 Web 观察器警告。
 
 ## 关键数据形状
 

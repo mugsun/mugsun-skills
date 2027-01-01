@@ -211,10 +211,61 @@ def invalid_constant(value):
     raise ValueError(f"非法 JSON 常量 {value}")
 
 
-def manifest(path):
-    data = json.loads(Path(path).read_text(encoding="utf-8"), object_pairs_hook=unique_object,
+def local_file(path):
+    target = Path(path)
+    if target.is_absolute() or ".." in target.parts or "\\" in path:
+        raise ValueError(f"非法本地路径 {path}")
+    if any(p.is_symlink() for p in (*target.parents, target)) or not target.is_file():
+        raise ValueError(f"文件缺失或含符号链接 {path}")
+    return target
+
+
+def read_object(path):
+    data = json.loads(local_file(path).read_text(encoding="utf-8"), object_pairs_hook=unique_object,
                       parse_constant=invalid_constant)
-    if not isinstance(data, dict) or data.get("name") != "mugsun-skills":
+    if not isinstance(data, dict):
+        raise ValueError(f"{path} 需要 JSON 对象")
+    return data
+
+
+def validate_harness(plugin):
+    configs = {}
+    for field, path in (("hooks", "./hooks/hooks.json"), ("mcpServers", "./.mcp.json")):
+        if plugin.get(field) != path:
+            raise ValueError(f"{field} 必须引用 {path}")
+        try:
+            configs[field] = read_object(path)
+        except ValueError as error:
+            raise ValueError(f"{path}: {error}") from error
+    servers = configs["mcpServers"].get("mcpServers")
+    server = servers.get("mugsun") if isinstance(servers, dict) else None
+    prefix = "${CLAUDE_PLUGIN_ROOT}/"
+    script = prefix + "mcp/mugsun-mcp-server.mjs"
+    if not isinstance(server, dict) or server.get("command") != "node" or server.get("args") != [script]:
+        raise ValueError(f".mcp.json 需要 mcpServers.mugsun 指向 node {script}")
+    local_file(script[len(prefix):])
+
+    hooks = configs["hooks"].get("hooks")
+    events = hooks.get("PostToolUse") if isinstance(hooks, dict) else None
+    guard = "scripts/post-edit-guard.mjs"
+    command = f'node "${{CLAUDE_PLUGIN_ROOT}}/{guard}"'
+    if not isinstance(events, list) or not events:
+        raise ValueError("hooks/hooks.json 需要 PostToolUse 数组")
+    for event in events:
+        if not isinstance(event, dict) or event.get("matcher") != "Write|Edit|MultiEdit":
+            raise ValueError("hooks/hooks.json 需要匹配 Write|Edit|MultiEdit")
+        actions = event.get("hooks")
+        if not isinstance(actions, list) or not actions or not all(
+            isinstance(action, dict) and action.get("type") == "command" and action.get("command") == command
+            for action in actions
+        ):
+            raise ValueError(f"hooks/hooks.json 需要指向 {guard} 的 command")
+    local_file(guard)
+
+
+def manifest(path):
+    data = read_object(path)
+    if data.get("name") != "mugsun-skills":
         raise ValueError(f"{path} 需要 mugsun-skills 清单对象")
     return data
 
@@ -240,6 +291,7 @@ def validate_manifests(skills):
     if "skills" in plugin:
         raise ValueError("plugin.json 自动发现 skills/，不支持 skills 字段")
 
+    validate_harness(plugin)
     remaining = {f"mugsun-{kind}": size for kind, size in GROUP_COUNTS.items()}
     seen = set()
     for entry in market["plugins"]:
@@ -249,6 +301,10 @@ def validate_manifests(skills):
         if name not in remaining:
             raise ValueError(f"重复或未知插件 {name}")
         expected = remaining.pop(name)
+        if name == "mugsun-stack":
+            for field in ("hooks", "mcpServers"):
+                if entry.get(field) != plugin[field]:
+                    raise ValueError(f"{name} 的 {field} 必须与 plugin.json 一致")
         if entry.get("source") != "./" or entry.get("strict") is not False:
             raise ValueError(f"{name} 必须使用 source ./ 和 strict false")
         if not isinstance(entry.get("skills"), list):

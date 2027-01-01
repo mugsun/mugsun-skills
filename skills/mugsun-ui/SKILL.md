@@ -7,7 +7,7 @@ metadata:
   author: mugsun
   version: "2.0.0"
   group: stack
-  ms_ui_version: "1.1.4"
+  ms_ui_version: "1.1.5"
   addon_version: "1.1.3"
 ---
 
@@ -17,6 +17,7 @@ metadata:
 只改宿主工程。组件库维护、发布和全库验收交给上游。
 下面的命令都在包含 manifest.json 的工程根目录运行。
 应用业务流程交 `mugsun-app`，PC 管理台交 `mugsun-pc`，单体接口交 `mugsun-boot`。
+Harness v3.0 MCP · 可用 mugsun_inspect_ui_component、mugsun_get_recipe、mugsun_scaffold_feature 与 mugsun_check_file。
 
 ## 1. 记录基线
 

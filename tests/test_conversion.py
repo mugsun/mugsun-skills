@@ -1,5 +1,6 @@
 """Exercise convert-new.py with real temporary SQL files and small converters."""
 
+import json
 import os
 import runpy
 import subprocess
@@ -31,14 +32,206 @@ out.write_bytes(source.read_bytes())
 """
 
 
+class TokenStreamTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.api = runpy.run_path(str(SCRIPT))
+
+    def parse(self, text, dialect="oracle"):
+        return self.api["SqlParser"](dialect).parse(text)
+
+    def check(self, text, dialect="auto", status=1):
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "s1.sql"
+            path.write_text(text, encoding="utf-8")
+            result = subprocess.run(
+                [sys.executable, "-IBS", str(SCRIPT), "--check-file", path.name,
+                 "--dialect", dialect, "--json"], cwd=root, text=True, capture_output=True, timeout=10)
+            self.assertEqual(result.returncode, status, result.stderr)
+            self.assertFalse(result.stderr)
+            report = json.loads(result.stdout)
+            self.assertEqual(report["file"], path.name)
+            self.assertEqual(report["dialect"], dialect)
+            self.assertEqual(report["backend"], "token-stream")
+            self.assertEqual(report["ok"], not status)
+            for issue in report["violations"]:
+                self.assertEqual(set(issue), {"line", "column", "rule", "message", "severity", "fixHint"})
+                self.assertEqual(issue["severity"], "error")
+                self.assertTrue(issue["fixHint"])
+            return report["violations"]
+
+    def test_lex_spelling_escapes_operators_and_positions(self):
+        sql = "  # v1\n/* v1\n*/ \"a\"\"b\" [c]]d] `s``1` 'S''1' 1.2e-3 <= >= <> != :: ||"
+        tokens = list(self.api["lex"](sql))
+        self.assertEqual(tokens[0], ("identifier", 'a"b', '"a""b"', 3, 4))
+        self.assertEqual([t.value for t in tokens[1:]], [
+            "c]d", "s`1", "S'1", "1.2e-3", "<=", ">=", "<>", "!=", "::", "||"])
+        self.assertEqual(tokens[3].kind, "string")
+        self.assertEqual(tokens[4].kind, "number")
+
+    def test_dollar_blocks_comments_and_batches_are_opaque(self):
+        sql = """DO $$ CREATE TABLE mode (user INT); $$;
+DO $v1$ COMMENT ON TABLE s1 IS 'v1'; CREATE TABLE mode (user INT); $v1$
+GO -- v1
+   # CREATE TABLE mode (user INT);
+SELECT 'v1''; CREATE TABLE mode (user INT);';
+COMMENT /* v1 */ ON COLUMN s1.a IS 'v1';
+COMMENT ON INDEX s1 IS 'v1';
+COMMENT ON TABLE s1 IS 'v1';
+/* /* v1 */ CREATE TABLE mode (user INT);"""
+        self.assertFalse(self.check(sql, "opengauss", 0))
+        self.assertEqual(self.parse(sql).comments, 3)
+        issues = self.check("-- v1\nGO\n/* v1")
+        self.assertEqual([i["rule"] for i in issues], ["empty-sql"])
+
+    def test_sqlserver_clustered_unique_indexes_preserve_predicates(self):
+        original = "CREATE UNIQUE INDEX uk_x ON s1 (tenant_id, code) WHERE is_deleted = 0;"
+        expected = dict(self.api["unique_indexes"](self.parse(original)))[("uk_x", "s1")]
+        for modifier in ("CLUSTERED", "NONCLUSTERED"):
+            ddl = f"CREATE UNIQUE {modifier} INDEX [uk_x] ON [s1] ([tenant_id], [code])"
+            with self.subTest(modifier=modifier):
+                guarded = ddl + " WHERE is_deleted = 0;"
+                self.check(guarded, "sqlserver", 0)
+                actual = dict(self.api["unique_indexes"](self.parse(guarded)))[("uk_x", "s1")]
+                self.assertTrue(self.api["preserves_filter"](actual, expected))
+                self.assertEqual(self.check(ddl, "sqlserver")[0]["rule"], "live-unique-index")
+                with self.assertRaisesRegex(SystemExit, "soft deletion"):
+                    self.api["validate_sql"]("SQL Server", ddl.encode())
+
+    def test_table_and_alter_unique_constraints_share_live_row_guard(self):
+        for prefix in ("", "CONSTRAINT uk_x "):
+            clause = prefix + "UNIQUE (tenant_id, code)"
+            definition = "CREATE TABLE s1 (tenant_id INT, code INT, is_deleted SMALLINT"
+            for sql in (definition + ", " + clause + ");", definition + "); ALTER TABLE s1 ADD " + clause + ";",
+                        "ALTER TABLE s1 ADD " + clause + ";"):
+                with self.subTest(sql=sql):
+                    errors = self.check(sql, "pg")
+                    self.assertEqual([issue["rule"] for issue in errors], ["live-unique-index"])
+                    indexes = list(self.api["unique_indexes"](self.parse(sql)))
+                    self.assertEqual(len(indexes), 1)
+                    self.assertEqual(indexes[0][0][1], "s1")
+                    if prefix:
+                        self.assertEqual(indexes[0][0][0], "uk_x")
+                    self.assertEqual(len(indexes[0][1][0]), 2)
+                    with self.assertRaisesRegex(SystemExit, "soft deletion"):
+                        self.api["validate_sql"]("PG", sql.encode())
+        self.check("CREATE TABLE s1 (a INT, CONSTRAINT uk_x UNIQUE(a));", "pg", 0)
+        self.check("CREATE TABLE s1 (a INT, UNIQUE(a), is_deleted INT);", "pg")
+
+    def test_relevant_unsupported_or_malformed_ddl_has_location_and_diagnostic(self):
+        for sql in ("CREATE TABLE s1", "CREATE TABLE s1 AS SELECT 1", "CREATE UNLOGGED TABLE s1 (a INT)",
+                    "CREATE TABLE s1 (a INT,)", "CREATE TABLE s1 (a INT", "CREATE TABLE s1 ()",
+                    "CREATE INDEX s1", "CREATE UNIQUE NONCLUSTERED INDEX uk_x ON s1",
+                    "CREATE UNIQUE INDEX uk_x ON s1 (a) WHERE", "CREATE BITMAP INDEX s1 ON v1(a)",
+                    "ALTER TABLE", "ALTER TABLE s1", "ALTER TABLE s1 ADD", "ALTER TABLE s1 UNKNOWN v1",
+                    "ALTER TABLE s1 ADD CONSTRAINT uk_x UNIQUE", "ALTER TABLE s1 ADD UNIQUE ()"):
+            with self.subTest(sql=sql):
+                issues = self.check(sql + ";", "sqlserver")
+                self.assertIn("unsupported-ddl", [item["rule"] for item in issues])
+                self.assertEqual(issues[0]["line"], 1)
+                self.assertGreater(issues[0]["column"], 0)
+                with self.assertRaisesRegex(SystemExit, "unsupported DDL"):
+                    self.api["validate_sql"]("SQL Server", (sql + ";").encode())
+
+    def test_oracle_national_empty_defaults(self):
+        for clause in ("DEFAULT N'' NOT NULL", "DEFAULT n'' NOT NULL", "DEFAULT (N'') NOT NULL",
+                       "NOT NULL DEFAULT N''", "DEFAULT (n'') CONSTRAINT nn_s NOT NULL",
+                       "CONSTRAINT nn_s NOT NULL DEFAULT ( n'' )", "DEFAULT (( N'' )) NOT NULL"):
+            with self.subTest(clause=clause):
+                sql = f"CREATE TABLE s1 (a NVARCHAR2(8) {clause});"
+                self.assertEqual([i["rule"] for i in self.check(sql, "oracle")], ["oracle-empty-default"])
+                with self.assertRaisesRegex(SystemExit, "Oracle 禁止"):
+                    self.api["validate_sql"]("Oracle", sql.encode())
+        self.check("CREATE TABLE s1 (a NVARCHAR2(8) DEFAULT N'v1' NOT NULL, b VARCHAR2(8) DEFAULT N'');",
+                   "oracle", 0)
+
+    def test_create_constraints_and_quoted_names(self):
+        sql = """CREATE GLOBAL TEMPORARY TABLE IF NOT EXISTS s1.[mode] (
+  a DECIMAL(8, 2), PRIMARY KEY(a), UNIQUE(a), FOREIGN KEY(a) REFERENCES s2(a),
+  CONSTRAINT s1 CHECK(a >= 0), CHECK (a != 1), INDEX s1(a), KEY s2(a),
+  FULLTEXT KEY s1(a), SPATIAL INDEX s2(a), "s1""mode" INT, `key` INT,
+  primary INT, index VARCHAR(8), [user] INT);
+CREATE TEMP TABLE flow_user (type INT);
+CREATE TEMPORARY TABLE undo_log (context VARCHAR(8));"""
+        issues = self.check(sql, "mysql")
+        self.assertEqual([i["rule"] for i in issues], ["reserved-table"] + ["reserved-column"] * 4)
+        self.assertEqual(issues[0]["column"], sql.index("[mode]") + 1)
+        self.assertEqual((issues[-1]["line"], issues[-1]["column"]), (5, 34))
+
+    def test_alter_multiple_actions_and_oracle_constraints(self):
+        sql = """ALTER TABLE IF EXISTS s1.v1
+ ADD (a VARCHAR(8) DEFAULT /* c */ ('') -- note
+      NOT NULL, b DECIMAL(8,2)),
+ ADD COLUMN IF NOT EXISTS "mode" INT,
+ ADD c INT, [user] INT, DROP COLUMN d,
+ MODIFY (e VARCHAR2(8) CONSTRAINT nn_e NOT /* v1 */ NULL, f INT);
+GO
+ALTER TABLE v1 ADD g VARCHAR2(8) NOT NULL DEFAULT (( ''));
+ALTER TABLE v1 ADD h VARCHAR2(8) DEFAULT ('') CONSTRAINT nn_h NOT NULL;"""
+        issues = self.check(sql, "oracle")
+        self.assertEqual([(v["line"], v["rule"]) for v in issues], [
+            (2, "oracle-empty-default"), (4, "reserved-column"), (5, "reserved-column"),
+            (6, "oracle-modify-not-null"), (8, "oracle-empty-default"), (9, "oracle-empty-default")])
+        self.assertEqual([v["rule"] for v in self.check(sql, "pg")], ["reserved-column"] * 2)
+        self.check("CREATE TABLE s1 (a VARCHAR(8) DEFAULT '', b INT NOT NULL, "
+                   "c INT CHECK (a IS NOT NULL)); ALTER TABLE s1 MODIFY (a INT, b INT);", "oracle", 0)
+
+    def test_nested_case_predicate_and_qualified_unique_indexes(self):
+        prefix = "CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS i1 ON s1.v1 USING btree "
+        test = "is_deleted = 0 AND (CASE WHEN a = 1 THEN b ELSE c END = 2 OR d = 'V1')"
+        key = "lower(coalesce(a, 'v1,;'))"
+        original = prefix + f"({key}) WHERE {test};"
+        other = prefix + f"(CASE WHEN {test} THEN {key} ELSE NULL END);"
+        def index(sql):
+            return dict(self.api["unique_indexes"](self.parse(sql)))[("i1", "v1")]
+        self.assertTrue(self.api["preserves_filter"](index(other), index(original)))
+        self.assertFalse(self.api["preserves_filter"](index(other.replace("V1", "v1")), index(original)))
+        self.assertEqual(self.check(original, "pg", 0), [])
+        self.assertEqual(self.check(other, "dm", 0), [])
+        self.assertEqual(self.check(original, "dm")[0]["rule"], "live-unique-index")
+        self.assertEqual(self.check(prefix + "(a) WHERE is_deleted = 0 OR a = 1;")[0]["rule"],
+                         "live-unique-index")
+        self.check("CREATE INDEX i1 ON s1(a);", "pg", 0)
+
+    def test_statement_boundaries_and_nested_unparenthesized_case(self):
+        parsed = self.parse("SELECT (a; b)\nGO\nCREATE TABLE s1 (key NVARCHAR2(8), "
+                            "INDEX i1(a), [s]]1] INT, \"s\"\"1\" INT);")
+        self.assertEqual(parsed.bad_names, {"s1.key"})
+        prefix = "CREATE UNIQUE INDEX i1 ON v1 "
+        where = "CASE WHEN a = 1 THEN b ELSE c END = 2 AND is_deleted = 0"
+        source = self.parse(prefix + "(a) WHERE " + where)
+        target = self.parse(prefix + "(CASE WHEN " + where + " THEN a END)")
+        def index(parsed):
+            return next(self.api["unique_indexes"](parsed))[1]
+        self.assertTrue(self.api["preserves_filter"](index(target), index(source)))
+        self.assertFalse(self.parse("ALTER TABLE v1 MODIFY a VARCHAR(8) DEFAULT 'NOT NULL';").violations)
+
+    def test_sqlglot_backend_and_vendor_fallback(self):
+        from types import SimpleNamespace
+        parser = self.api["SqlParser"]
+        sql = "CREATE TABLE v1 (mode INT);"
+        module = SimpleNamespace(parse=lambda sql, read: [SimpleNamespace(key="create")])
+        with patch.dict(sys.modules, sqlglot=module):
+            ast = parser("pg", single=True).parse(sql)
+            self.assertEqual(ast.backend, "sqlglot")
+            module.parse = lambda sql, read: [SimpleNamespace(key="select")]
+            mismatch = parser("pg", single=True).parse(sql)
+            self.assertEqual(mismatch.backend, "token-stream")
+            self.assertEqual(mismatch.violations, ast.violations)
+            module.parse = lambda sql, read: (_ for _ in ()).throw(ValueError("s1"))
+            fallback = parser("pg", single=True).parse(sql)
+            self.assertEqual(fallback.backend, "token-stream")
+            self.assertEqual(ast.violations, fallback.violations)
+
+
 class ConversionTests(unittest.TestCase):
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory(dir="/tmp")
+        tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.addCleanup(os.chdir, Path.cwd())
         self.repo = Path(tmp.name).resolve()
         os.chdir(self.repo)
-        env = patch.dict(os.environ, git_env(self.repo), clear=True)
+        env = patch.dict(os.environ, git_env(self.repo), clear=True, TMPDIR=str(self.repo))
         env.start()
         self.addCleanup(env.stop)
         git(self.repo, "init", "-q")

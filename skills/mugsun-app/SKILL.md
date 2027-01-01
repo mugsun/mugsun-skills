@@ -14,19 +14,18 @@ metadata:
 
 ## Discover the project
 
-Stay inside the selected workspace. Check its package.json, AGENTS.md,
-config/routes.ts, scripts/plan-feature.mjs and tools/mcp-server.mjs.
-Confirm the app scripts and uni-app x layout before running commands.
-Treat the current checkout as authoritative for versions and available tools.
+Stay in the selected workspace. Check package.json, AGENTS.md, config/routes.ts,
+scripts/plan-feature.mjs and tools/mcp-server.mjs for versions and commands.
+Confirm the uni-app x layout. If absent, explain the starter layout and
+request the app checkout. Route standalone UI work to mugsun-ui when available.
+Never search sibling repositories or assume a backend exists.
 
-Outside a compatible project, explain the starter layout and ask for the app
-checkout before editing. For a standalone UI task, delegate to mugsun-ui
-when installed. Never search sibling repositories or assume a backend exists.
+Harness v3.0 MCP Golden Path · `mugsun_inspect_workspace` → `mugsun_get_recipe` → `mugsun_inspect_ui_component` (optional `mugsun_inspect_boot_contracts`, `mugsun_inspect_pc_catalog`) → preview `mugsun_scaffold_feature` → `mugsun_check_file` per file.
 
 ## Select the smallest relevant set
 
 Load .agents/skills/<name>/SKILL.md relative to the app root.
-Use the build dispatcher for multi-step delivery, then only the specialists needed.
+Use the build dispatcher for multi-step tasks, then load specialists as needed.
 
 | Task | Project skill | Local MCP tools |
 | --- | --- | --- |
