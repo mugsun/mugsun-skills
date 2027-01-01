@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [2.0.0] - 2027-01-01
+
 ### 新增
 
 - Harness v3.0 统一 MCP 服务提供 9 个工具和 8 个配方。
@@ -16,11 +18,6 @@
 - PostToolUse 编辑后即时检查。安装时可选 `--with-mcp`、`--with-hooks`。
 - SQL 改为词法与语句解析，支持 `--check-file`、方言选择和 JSON 诊断。
 - 增加清单路径校验、Node.js 门禁和跨进程集成测试。
-
-## [2.0.0]
-
-### 新增
-
 - 19 套 Agent Skills 分为两个可独立安装的 Claude Code 插件。
   `mugsun-stack` 包含 9 套技术栈技能，`mugsun-engineering` 包含 10 套工程技能。
 - 新增 `mugsun-cloud`、`mugsun-core`、`mugsun-pc`、`mugsun-app`、
