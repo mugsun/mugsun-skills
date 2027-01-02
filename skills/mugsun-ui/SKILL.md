@@ -7,8 +7,8 @@ metadata:
   author: mugsun
   version: "2.0.0"
   group: stack
-  ms_ui_version: "1.1.5"
-  addon_version: "1.1.3"
+  ms_ui_version: "1.1.6"
+  addon_version: "1.1.6"
 ---
 
 # Mugsun UI 消费端开发

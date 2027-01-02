@@ -328,21 +328,22 @@ metadata:
 
 
 class StackCatalogTests(unittest.TestCase):
-    def test_ui_115_harness_contract(self):
+    def test_ui_116_harness_contract(self):
         ui = ROOT / "skills" / "mugsun-ui"
         raw = (ui / "SKILL.md").read_bytes()
         lines = raw.decode().splitlines()
         self.assertEqual(len(lines), 79)
         self.assertLessEqual(len(raw), 4000)
         self.assertEqual(lines[1], "name: mugsun-ui")
-        self.assertIn('  ms_ui_version: "1.1.5"', lines)
+        self.assertIn('  ms_ui_version: "1.1.6"', lines)
+        self.assertIn('  addon_version: "1.1.6"', lines)
         self.assertTrue(lines[18].startswith("应用业务流程交"))
         self.assertEqual(lines[19], "Harness v3.0 MCP · 可用 mugsun_inspect_ui_component、mugsun_get_recipe、"
                                     "mugsun_scaffold_feature 与 mugsun_check_file。")
         refs = (ui / "references/packages-and-tokens.md").read_text().splitlines()
-        self.assertTrue(refs[6].startswith("核心 ms-ui 1.1.5 提供 137 个组件"))
-        v114 = next(i for i, line in enumerate(refs) if line.startswith("- **v1.1.4**"))
-        self.assertTrue(refs[v114 + 1].startswith("- **v1.1.5** 用 runtime-safe 处理空值。"))
+        self.assertTrue(refs[6].startswith("核心 ms-ui 1.1.6 提供 137 个组件"))
+        v115 = next(i for i, line in enumerate(refs) if line.startswith("- **v1.1.5**"))
+        self.assertTrue(refs[v115 + 1].startswith("- **v1.1.6** 10 个 ms-* 包版本统一对齐 1.1.6"))
 
 
     def test_stack_descriptions_and_references(self):
