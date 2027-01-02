@@ -54,9 +54,10 @@ const registrations = [
       mergeLocales: boolean('Merge existing zh and en files, default true'), writeDialects: boolean('Include all six dialects, default true'),
       apply: boolean('Opt into writing files'), dryRun: boolean('Force a preview even when apply is set')
     }, ['name']), scaffoldFeature],
-  ['check_file', 'Check a single source file with built-in rules and optional local tools.',
+  ['check_file', 'Check a single file. Set external to false to use only built-in rules, including reduced SQL checks.',
     object({ filePath: string('Source file path'), timeoutMs: integer(30000, 'Per-tool timeout in milliseconds'),
-      external: boolean('Enable local executables, default true'), doctor: boolean('Run the available ms-ui doctor'),
+      external: boolean('Allow child processes (Python SQL checker, ms-ui doctor and PC linters), default true'),
+      doctor: boolean('Run the available ms-ui doctor'),
       lint: boolean('Run local PC linters') }, ['filePath']), a => checkFile(a.filePath, a)],
   ['boot_playbook', 'Plan local PostgreSQL, Redis, Boot, PC and App H5 startup, health, smoke and teardown. Does not execute commands.',
     object({ workspaceRoot: string('Parent of the checkouts or a single checkout, defaults to cwd'), ports, route }),

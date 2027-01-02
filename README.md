@@ -9,7 +9,9 @@
 
   <h1>mugsun-skills</h1>
 
-  <p><strong>20 套 Agent Skills · 10 个 MCP 工具 · 一句话开始做功能</strong></p>
+  <p><strong>AI 编程用户强烈推荐，传统开发完全可选、不强绑。</strong></p>
+  <p>20 套技能（1 个默认入口 <code>mugsun-autopilot</code> + 19 个专项技能）·
+    10 个本地 MCP 工具 · 8 套场景开发配方</p>
 
   <p>
     <a href="https://github.com/mugsun/mugsun-skills/releases/latest"><img src="https://img.shields.io/github/v/release/mugsun/mugsun-skills?style=flat-square&color=1d84ff" alt="Release" /></a>
@@ -23,6 +25,7 @@
     &nbsp;&nbsp;|&nbsp;&nbsp;
     <a href="#安装">安装</a> ·
     <a href="#技能目录">技能目录</a> ·
+    <a href="https://start.mugsun.com">创建项目</a> ·
     <a href="https://mugsun.com/">官方文档</a> ·
     <a href="https://gitee.com/mugsun/mugsun-skills">Gitee 镜像</a> ·
     <a href="./CHANGELOG.md">更新日志</a>
@@ -31,18 +34,47 @@
 
 ## 直接说你想做什么
 
-> 帮我做个采购单审批，手机和后台都要好看好用。
+第一次用，完成 **L1** 就能先看方案。还没有项目？可以从
+[Mugsun Start](https://start.mugsun.com) 创建项目，再用 AI 编程助手打开项目目录。
 
-选好项目后，说这句话就能开始。助手默认使用 [mugsun-autopilot](./skills/mugsun-autopilot/SKILL.md)，沿用项目已有的界面和操作习惯。你无需指定工具、脚本或命令参数。遇到必须由你决定的业务问题，例如谁有权审批，助手会用日常语言提问。
+### L1 加载技能
+
+在项目根目录打开终端，运行以下命令，按提示选择你的助手和默认入口
+[mugsun-autopilot](./skills/mugsun-autopilot/SKILL.md)。
+
+```sh
+npx skills add mugsun/mugsun-skills
+```
+
+然后把这句话发给助手，无需配置 MCP 或数据库。
+
+> 帮我规划采购单审批，说明谁能提交、谁能审批，以及手机和后台分别怎么操作。先只给方案，不修改文件，不启动服务。
+
+### L2 接入本地 MCP
+
+想让助手检查项目或预览文件，先准备 Node.js 22.15+。按[本地安装步骤](#3-从本地仓库安装)
+用 `--with-mcp` 接入 10 个本地工具。GitHub 访问不便时，可从
+[Gitee 镜像](https://gitee.com/mugsun/mugsun-skills) 克隆本仓库。
+
+[8 套配方](./mcp/recipes.mjs) 分别提供场景开发指引和检查要点，共用一套增删改查（CRUD）骨架预览。
+审批权限、状态流转和页面接入等业务细节仍需在项目中实现。
+
+### L3 完整三端交付
+
+确认方案并决定开始开发后，让助手接入后端（mugsun-boot）、管理后台（mugsun-pc）和手机应用（mugsun-app）。
+完整环境需要 JDK 25、Maven、Node.js 22.15+、pnpm 和本地 Docker。
+部分 App 项目还需要 HBuilderX 和 Python 3。
+
+告诉助手可以修改哪些项目、启动哪些服务。助手按下面的流程工作，遇到需要你决定的业务问题时会直接询问。
 
 1. **理清需求**。明确谁能提交、审批和查看记录，画出两端的操作路径，考虑正常、无数据、加载中、出错和离线时的体验。
 2. **准备环境**。助手自行检查并启动本地服务，确认每个服务都能用。
 3. **完成功能**。接通后台、管理页面和手机应用，核对权限、文案与数据，运行构建和测试。
 4. **按用户的方式走一遍**。在真实浏览器、手机网页和模拟器或真机上切换标签、搜索、筛选、空表提交、输错再改、保存重开、滚到底部并返回。切换明暗、中英文和品牌，找出多余步骤。
 5. **逐张看图**。检查电脑 1440×900、手机 390×844 和 354×760 下的每张截图，对照 12 项原生体验标准复查。另用真机检查手势、动效和触感。
-6. **修好再验**。修复每个缺陷后重新构建、走查、截图和复查，直到缺陷清零。助手附上实测结果和截图，单独说明尚未验证的部分。
+6. **修好再验**。修复后重新构建、走查、截图和复查。助手附上实测结果和截图，单独说明剩余问题和尚未验证的部分。
 
-本仓库提供助手指引和检查清单。完整执行需要助手能访问所选项目、运行本地服务、操作浏览器和设备并查看截图。只想先看方案时，直接说「只写方案」即可。
+完整验证需要助手能访问所选项目、运行本地服务、操作浏览器和设备并查看截图。
 
 ## 安装
 
@@ -50,7 +82,7 @@
 
 ### 1. npx skills
 
-在目标项目根目录运行，按提示选择助手与技能。
+已在 L1 运行过下面的命令就无需重复。首次安装时，在目标项目根目录运行，按提示选择助手与技能。
 
 ```sh
 npx skills add mugsun/mugsun-skills
@@ -96,9 +128,12 @@ project="/path/to/your-project"
 
 ## Harness v3.0
 
-[统一 MCP 服务](./mcp/mugsun-mcp-server.mjs) 通过 stdio 提供 10 个工具。助手按 [AGENTS.md](./AGENTS.md) 和 [llms.txt](./llms.txt) 启动服务并执行清单。`mugsun_boot_playbook` 和 `mugsun_ux_audit_playbook` 只返回 JSON 计划。
+[统一 MCP 服务](./mcp/mugsun-mcp-server.mjs) 通过 stdio 提供 10 个 MCP 工具。
+助手按 [AGENTS.md](./AGENTS.md) 和 [llms.txt](./llms.txt) 启动服务并执行清单。
+`mugsun_boot_playbook` 和 `mugsun_ux_audit_playbook` 只返回 JSON 计划。
 
-1. 用 `mugsun_inspect_workspace` 确认项目，再用 `mugsun_list_recipes`、`mugsun_get_recipe` 从 [8 个配方](./mcp/recipes.mjs) 中选取场景。
+1. 用 `mugsun_inspect_workspace` 确认项目，再用 `mugsun_list_recipes` 和
+   `mugsun_get_recipe` 从 [8 套场景开发配方](./mcp/recipes.mjs) 中选择合适的指引。
 2. 按需用 `mugsun_inspect_boot_contracts`、`mugsun_inspect_pc_catalog`、`mugsun_inspect_ui_component` 核对迁移版本、图标和组件契约。
 3. 用 `mugsun_scaffold_feature` 或 [脚手架 CLI](./scripts/mugsun-scaffold.mjs) 预览 Boot、PC 和移动端文件。复核后把 `--dry-run` 换成 `--apply` 才会写入。逐个文件运行 `mugsun_check_file`。
 4. 按实际页面分别传入 `target` 和 `routes`，执行[体验审查清单](./mcp/ux-audit-playbook.mjs)。在各自目录执行完整的 `commandLine`。PC 的 `pnpm run verify:visual` 带页面路径、本地地址和 `--interactive`，App 运行 `npm run verify:native`。逐张检查明暗主题与中英文组合下的 PNG。

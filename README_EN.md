@@ -9,7 +9,10 @@
 
   <h1>mugsun-skills</h1>
 
-  <p><strong>20 Agent Skills · 10 MCP tools · Start with one sentence</strong></p>
+  <p><strong>Highly recommended for AI-assisted coding.
+    Entirely optional without AI.</strong></p>
+  <p>20 skills (1 default entry point, <code>mugsun-autopilot</code>,
+    plus 19 specialist skills) · 10 local MCP tools · 8 development recipes</p>
 
   <p>
     <a href="https://github.com/mugsun/mugsun-skills/releases/latest"><img src="https://img.shields.io/github/v/release/mugsun/mugsun-skills?style=flat-square&color=1d84ff" alt="Release" /></a>
@@ -23,6 +26,7 @@
     &nbsp;&nbsp;|&nbsp;&nbsp;
     <a href="#installation">Install</a> ·
     <a href="#skill-catalog">Skill Catalog</a> ·
+    <a href="https://start.mugsun.com">Create a project</a> ·
     <a href="https://mugsun.com/en/">Docs</a> ·
     <a href="https://gitee.com/mugsun/mugsun-skills">Gitee Mirror</a> ·
     <a href="./CHANGELOG.md">Changelog</a>
@@ -31,18 +35,59 @@
 
 ## Say what you want to build
 
-> Help me add purchase order approvals. Make them easy to use on my phone and in the admin panel.
+For a first try, stop at **L1** and review the plan. If you need a project,
+create one with [Mugsun Start](https://start.mugsun.com) and open its folder
+in your AI coding assistant.
 
-Select your project and say what you need. [mugsun-autopilot](./skills/mugsun-autopilot/SKILL.md) is the default for feature requests. The assistant follows existing design conventions and handles tool names, scripts and flags for you. If a business decision blocks progress, such as who may approve an order, it asks in plain language.
+### L1 Load the skills
+
+Open a terminal in your project root. Run this command and select your
+assistant and the default entry point,
+[mugsun-autopilot](./skills/mugsun-autopilot/SKILL.md).
+
+```sh
+npx skills add mugsun/mugsun-skills
+```
+
+Send this prompt to the assistant. You can skip MCP and database setup.
+
+> Plan a purchase order approval workflow. Explain who can submit and approve
+> orders and how it works on mobile and in the admin panel. For now, only give
+> me a plan. Do not modify files or start services.
+
+### L2 Connect the local MCP server
+
+To inspect a project or preview files, use Node.js 22.15+ and follow the
+[local installation steps](#3-local-installer) with `--with-mcp` to connect
+10 local tools. If GitHub is hard to reach, clone this repository from the
+[Gitee mirror](https://gitee.com/mugsun/mugsun-skills).
+
+The [8 recipes](./mcp/recipes.mjs) provide development guidance and review
+steps for different scenarios. They share one scaffold preview for creating,
+reading, updating and deleting records (CRUD). Your project still needs to
+implement approval permissions, status changes and page integration.
+
+### L3 Deliver across the backend, admin panel and mobile app
+
+When you approve the plan and are ready to build, give the assistant access
+to mugsun-boot, mugsun-pc and mugsun-app. The full environment requires
+JDK 25, Maven, Node.js 22.15+, pnpm and local Docker. Some app projects also
+require HBuilderX and Python 3.
+
+Tell the assistant which projects it may edit and which services it may start.
+It follows the steps below and asks you about business decisions as needed.
 
 1. **Define the task.** Map who submits, approves and views an order on both screens. Cover success, empty results, loading, errors and working offline.
 2. **Start the project.** The assistant checks the local setup, starts the services and confirms each one is ready.
 3. **Build the feature.** Connect the backend, admin panel and mobile app. Check permissions, wording and data, then build and test.
 4. **Try the whole task.** In a real browser, mobile web view and simulator or device, switch tabs, search, filter, submit empty and invalid forms, save, reopen, scroll to the bottom and go back. Switch themes, languages and brands. Look for wasted steps.
 5. **Inspect every screenshot.** Review desktop at 1440×900 and mobile at 390×844 and 354×760 against 12 native-feel checks. Test gestures, motion and haptics on a device.
-6. **Fix and verify.** Rebuild, repeat the walkthrough, capture fresh images and inspect them until zero defects remain. The assistant shares results and screenshots and identifies anything it could not verify.
+6. **Fix and verify.** Rebuild, repeat the walkthrough, capture fresh images
+   and inspect them. The assistant shares results and screenshots and
+   identifies remaining issues and anything it could not verify.
 
-This repository provides instructions and plans. The full loop needs an assistant with access to the selected products, local services, browser and device controls, and image viewing. To limit the work, say “Just write the plan.”
+Full verification requires access to the selected projects, local services,
+browser and device controls, and image viewing.
 
 ## Installation
 
@@ -50,7 +95,8 @@ Start with **mugsun-stack** for 10 skills including Autopilot. **mugsun-engineer
 
 ### 1. npx skills
 
-Run this in your project root and select the agents and skills you need.
+Skip this command if you already ran it in L1. For a first install, run it
+in your project root and select the agents and skills you need.
 
 ```sh
 npx skills add mugsun/mugsun-skills
@@ -96,9 +142,14 @@ The examples below link the stack group for Claude Code, copy one skill for two 
 
 ## Harness v3.0
 
-The [unified MCP server](./mcp/mugsun-mcp-server.mjs) exposes 10 tools over stdio. The assistant follows [AGENTS.md](./AGENTS.md) and [llms.txt](./llms.txt) to start the server and execute the JSON plans returned by `mugsun_boot_playbook` and `mugsun_ux_audit_playbook`.
+The [unified MCP server](./mcp/mugsun-mcp-server.mjs) exposes 10 local MCP
+tools over stdio. The assistant follows [AGENTS.md](./AGENTS.md) and
+[llms.txt](./llms.txt) to start the server and execute the JSON plans
+returned by `mugsun_boot_playbook` and `mugsun_ux_audit_playbook`.
 
-1. Discover projects with `mugsun_inspect_workspace`. Use `mugsun_list_recipes` and `mugsun_get_recipe` to choose from [eight recipes](./mcp/recipes.mjs).
+1. Discover projects with `mugsun_inspect_workspace`. Use `mugsun_list_recipes`
+   and `mugsun_get_recipe` to choose from
+   [8 development recipes](./mcp/recipes.mjs).
 2. Check migration versions, icons and component contracts with `mugsun_inspect_boot_contracts`, `mugsun_inspect_pc_catalog` and `mugsun_inspect_ui_component` as needed.
 3. Preview Boot, PC and mobile files with `mugsun_scaffold_feature` or the [scaffolder CLI](./scripts/mugsun-scaffold.mjs). After review, replace `--dry-run` with `--apply` to write files. Run `mugsun_check_file` on each file.
 4. Supply each `target` and its actual `routes` to the [UX audit plan](./mcp/ux-audit-playbook.mjs). Run each complete `commandLine` in its checkout. PC runs `pnpm run verify:visual` with the route, local base URL and `--interactive`. App runs `npm run verify:native`. Open every PNG across light/dark and zh/en.

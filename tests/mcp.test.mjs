@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { spawn, spawnSync } from 'node:child_process'
+import childProcess, { spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
 import { createServer } from 'node:http'
 import fs from 'node:fs'
@@ -788,6 +788,44 @@ test('custom fields, reserved columns, non-tenant targets and safe apply preflig
   assert.throws(() => scaffoldFeature({ ...options, apply: true }), /differs/)
   assert.ok(!existsSync(plan.files[0].path))
 })
+
+for (const [type, source, rule] of [
+  ['sql', '-- v1', 'empty-sql'],
+  ['ts', 'let v1: any', 'no-explicit-any'],
+  ['uvue', '<style>.v1 { display: grid }</style>', 'vapor-display']
+]) {
+  test(`check_file with external: false checks ${type} without spawning a process`, t => {
+    const dir = sandbox(t)
+    const filePath = put(dir, 's1.' + type, source)
+    const eslint = join(dir, 'node_modules/.bin/eslint')
+    if (type === 'ts') {
+      put(dir, 'package.json', { name: 'v1' })
+      // Make ESLint discoverable without installing or writing a binary.
+      const stat = fs.statSync
+      t.mock.method(fs, 'statSync', (path, ...args) => stat(path === eslint ? filePath : path, ...args))
+    }
+    if (type === 'uvue') put(dir, 'uni_modules/ms-ui/scripts/ms-ui-doctor.mjs', '// v1')
+    const run = t.mock.method(childProcess, 'spawnSync', () => ({ error: { code: 'ENOENT' } }))
+    syncBuiltinESMExports()
+    try {
+      const args = { filePath, external: false, lint: true, doctor: true }
+      const result = data(handleRequest(call('check_file', args)))
+      assert.equal(run.mock.callCount(), 0)
+      assert.equal(result.engine, 'builtin')
+      assert.equal(result.ok, false)
+      assert.deepEqual(result.violations.map(v => v.rule), [rule])
+
+      // Confirm the same fixture reaches its tool with default options.
+      data(handleRequest(call('check_file', { filePath })))
+      assert.equal(run.mock.callCount(), 1)
+      const expected = { sql: 'python3', ts: eslint, uvue: process.execPath }
+      assert.equal(run.mock.calls[0].arguments[0], expected[type])
+    } finally {
+      t.mock.restoreAll()
+      syncBuiltinESMExports()
+    }
+  })
+}
 
 test('checker catches actionable violations at source positions and ignores comments', t => {
   const dir = sandbox(t)

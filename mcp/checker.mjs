@@ -193,8 +193,8 @@ function ancestor(file, predicate) {
 }
 
 const converter = fileURLToPath(new URL('../skills/mugsun-db/scripts/convert-new.py', import.meta.url))
-// SQL uses the same source locations and rules as the standalone CLI. Only a
-// missing interpreter warrants the reduced JS checks, never a converter error.
+// When external checks are enabled, only a missing interpreter warrants
+// falling back to the reduced JS rules. Surface converter errors as failures.
 function sqlResult(file, timeout) {
   const result = spawnSync('python3', ['-IB', converter, '--check-file', file, '--dialect', 'auto', '--json'], {
     encoding: 'utf8', timeout, killSignal: 'SIGKILL', maxBuffer: 2 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe']
@@ -213,7 +213,6 @@ function sqlResult(file, timeout) {
 }
 
 function external(file, type, options, engines, violations) {
-  if (options.external === false || options.builtInOnly) return
   function run(engine, cwd, command, args) {
     const linter = engine === 'eslint' || engine === 'stylelint'
     const timeout = Math.min(30000, Math.max(10, options.timeoutMs || (linter ? 12000 : 5000)))
@@ -285,11 +284,12 @@ export function checkFile(filePath, options = {}) {
   const start = performance.now()
   const file = resolve(filePath)
   const fileType = extname(file).slice(1).toLowerCase()
+  const useExternal = options.external !== false && !options.builtInOnly
   const engines = ['builtin']
   const violations = []
   const stat = statSync(file)
   if (!stat.isFile()) throw new TypeError('Expected a single file')
-  if (fileType === 'sql') {
+  if (useExternal && fileType === 'sql') {
     const data = sqlResult(file, Math.min(30000, Math.max(10, options.timeoutMs || 5000)))
     if (data) return { ...data, file, fileType, engine: 'convert-new', durationMs: Math.round(performance.now() - start) }
   }
@@ -303,7 +303,7 @@ export function checkFile(filePath, options = {}) {
   if (fileType === 'java') checkJava(text, report)
   if (fileType === 'uvue') checkVapor(text, report)
   if (['vue', 'ts', 'tsx', 'scss', 'css'].includes(fileType)) checkPc(text, fileType, report)
-  external(file, fileType, options, engines, violations)
+  if (useExternal) external(file, fileType, options, engines, violations)
   violations.sort((a, b) => a.line - b.line || a.column - b.column)
   return { ok: !violations.some(item => item.severity === 'error'), file, fileType,
     engine: engines.join('+'), durationMs: Math.round(performance.now() - start), violations }

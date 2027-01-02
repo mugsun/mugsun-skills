@@ -1,6 +1,9 @@
 # Mugsun Skills
 
-> MIT. 20 skills and 10 local MCP tools for Mugsun development.
+> Highly recommended for AI-assisted coding. Entirely optional without AI.
+>
+> MIT. 20 skills (1 default entry point, `mugsun-autopilot`, plus 19 specialist
+> skills), 10 local MCP tools and 8 development recipes for Mugsun.
 > Read the target checkout's instructions before editing its code.
 
 ## Default six-stage Autopilot loop
@@ -9,6 +12,7 @@ Use [mugsun-autopilot](./skills/mugsun-autopilot/SKILL.md) for feature wishes
 such as “帮我做个采购单审批，手机和后台都要好看好用”. Follow the zero-jargon
 rule. Infer reversible defaults, respect explicit scope and run the technical
 steps yourself. Never ask the user to provide tool names, scripts or flags.
+For a plan alone, do not edit files or start services.
 
 1. Turn intent into a product and UX spec with roles, PC and App navigation
    and happy, empty, loading, error and offline flows.
@@ -25,8 +29,9 @@ steps yourself. Never ask the user to provide tool names, scripts or flags.
 ## Start here
 
 - [Agent guide](./AGENTS.md) gives the full workflow and ownership rules.
-- [Server](./mcp/mugsun-mcp-server.mjs) runs with Node 22.15+ over stdio.
-- [Recipes](./mcp/recipes.mjs) describe eight layouts and their review gates.
+- [Server](./mcp/mugsun-mcp-server.mjs) runs with Node.js 22.15+ over stdio.
+- [Recipes](./mcp/recipes.mjs) guide development and review for 8 scenarios.
+  All share a CRUD scaffold preview. Implement business rules in the project.
 - [Local runbook](./mcp/boot-playbook.mjs) returns instructions without starting services.
 
 Run `node mcp/mugsun-mcp-server.mjs` here. Send newline-delimited JSON-RPC.
@@ -39,7 +44,7 @@ checkouts. For each call parse the JSON string in result.content[0].text.
 ```
 
 Resolve blockers before running anything. Use the returned cwd and command
-for each prerequisite and step. Check Java 25, Maven, Node 22+, pnpm and
+for each prerequisite and step. Check JDK 25, Maven, Node.js 22.15+, pnpm and
 local Docker. Keep credentials private. The mugsun-boot preflight prefers
 `bash scripts/ai-stack-status.sh --json` and falls back to inline port probes.
 Default listeners start in order from PostgreSQL 5432 and Redis 6379 to

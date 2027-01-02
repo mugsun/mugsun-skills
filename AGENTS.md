@@ -1,8 +1,12 @@
 # Working with Mugsun
 
-This checkout contains 20 skills (10 stack, 10 engineering) and 10 MCP tools
-over stdio. The runnable products live in their own checkouts. Use only the
-workspace the user selected. Follow each target's local instructions.
+Highly recommended for AI-assisted coding. Entirely optional without AI.
+
+This checkout provides 20 skills (1 default entry point, `mugsun-autopilot`,
+plus 19 specialist skills), 10 local MCP tools and 8 development recipes.
+Each recipe guides a scenario. All share a CRUD scaffold preview. Implement
+the business rules and integration in the selected product checkouts.
+Use only the workspace the user selected. Follow each target's instructions.
 
 ## Default mode for feature requests
 
@@ -10,7 +14,8 @@ Start [mugsun-autopilot](./skills/mugsun-autopilot/SKILL.md) on a plain-language
 wish like “帮我做个采购单审批，手机和后台都要好看好用”. Follow the zero-jargon
 rule. Infer reversible defaults and do the technical work yourself. Never
 ask users to recite tool names, scripts or flags. Respect explicit limits
-such as “plan only”. Ask only about genuinely blocking decisions or access.
+such as “plan only”. For a plan alone, do not edit files or start services.
+Ask only about genuinely blocking decisions or access.
 
 1. Define who can do what, PC and App navigation and expected happy,
    loading, empty, error and offline outcomes.
@@ -29,7 +34,7 @@ such as “plan only”. Ask only about genuinely blocking decisions or access.
 
 ## Boot a local stack
 
-1. Start `node mcp/mugsun-mcp-server.mjs` here with Node 22.15+. Use an
+1. Start `node mcp/mugsun-mcp-server.mjs` here with Node.js 22.15+. Use an
    MCP client or send one JSON-RPC request per line. Parse the JSON in
    `result.content[0].text`. Call `tools/list` to see the 10 input schemas.
 2. Call `mugsun_inspect_workspace` and `mugsun_boot_playbook` with the same
@@ -39,8 +44,8 @@ such as “plan only”. Ask only about genuinely blocking decisions or access.
    Check that Docker is local and client API targets point at the local Boot.
    Keep credentials in memory. Do not read environment files or print secrets.
 4. Follow `execution`. Run `prerequisites` then `steps` in order. Use each
-   absolute `cwd` as the process directory. Require JDK 25, Maven, Node 22+,
-   pnpm and Docker. In mugsun-boot the preflight prefers
+   absolute `cwd` as the process directory. Require JDK 25, Maven,
+   Node.js 22.15+, pnpm and Docker. In mugsun-boot the preflight prefers
    `bash scripts/ai-stack-status.sh --json`. The plan probes ports directly
    when the script is absent or ports change. Save each container ID and
    isolated process group ID.

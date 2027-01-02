@@ -140,7 +140,7 @@ export function bootPlaybook(workspaceRoot = '.', overrides = {}, route = defaul
     task('jdk', root, 'javac -version 2>&1 | grep -E \'^javac 25([.]|$)\''),
     task('maven', root, 'mvn -version | grep -E \'Java version: 25([.,]|$)\''),
     task('node', root, 'node -e \'const [a,b]=process.versions.node.split(".").map(Number); process.exit(a>22 || a===22 && b>=15 ? 0 : 1)\'',
-      { requires: 'Node.js 22+ (22.15+ for the App CLI)' }),
+      { requires: 'Node.js 22.15+' }),
     task('pnpm', pc ?? root, 'pnpm --version'),
     ...preflight(root, boot, ports),
     task('docker', root, 'docker info --format "{{.ServerVersion}}"'),
